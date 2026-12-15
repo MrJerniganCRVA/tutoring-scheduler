@@ -160,7 +160,7 @@ From the **Roster** tab you can then add the rest of your teachers and students,
 | `DATABASE_URL` | Production | PostgreSQL connection string. When unset, the server uses SQLite at `server/database.db`. |
 | `DB_SSL` | No | Set to `false` to connect to a Postgres that doesn't offer SSL (same machine or private network). SSL is on by default; the certificate isn't verified. |
 | `TRUST_PROXY` | No | Number of reverse-proxy hops to trust. Default `1`, which suits a single load balancer or platform edge. Leave it unset unless you know you need another value; it must be a whole number. |
-| `RUN_MIGRATION` | No | When `true`, the server runs `sequelize.sync({ alter: true })` to bring existing tables up to date with the models, then exits instead of serving. |
+| `RUN_MIGRATION` | No | When `true`, the server runs `sequelize.sync({ alter: true })` to rewrite existing tables to match the models, then exits instead of serving. **Not needed for normal releases and best avoided in production:** it rewrites every column of every table and adds a duplicate unique constraint each run. Add new columns to `server/utils/schemaUpgrades.js` instead. |
 | `REPORT_SERVICE_URL` | No | Base URL of the Excel report service. Without it, the admin download button reports that the service isn't configured. |
 | `REPORT_TOKEN` | No | Shared secret the server sends to the report service. Set it only on the server and the report service, never on the frontend. |
 
@@ -197,7 +197,7 @@ Subjects are free text on each teacher. For priority days to work, teachers' sub
 
 The app is three pieces: the API (`server/`), a static frontend (`client/build/`), and a PostgreSQL database. They can run on any platform that runs Node.js and serves static files.
 
-1. **Database** — provision PostgreSQL and set `DATABASE_URL` on the API. Tables are created automatically on first start. After pulling a release that adds model fields, deploy once with `RUN_MIGRATION=true` (the process exits after migrating), then remove it.
+1. **Database** — provision PostgreSQL and set `DATABASE_URL` on the API. Tables are created automatically on first start. New tables and new columns are added automatically on start as well: `sequelize.sync()` creates any missing table, and `server/utils/schemaUpgrades.js` adds any missing column it lists. Neither step changes or removes existing columns or rows, so a normal deploy is all a release needs. Back up the database before any deploy that changes the schema anyway.
 2. **API** — run `npm start` in `server/` with `NODE_ENV=production`, `ALLOWED_EMAIL_DOMAIN` set to your school's domain, `CLIENT_URL` set to the frontend's public URL, `CALLBACK_URL` set to `https://<api-host>/auth/google/callback`, and the other variables above.
 3. **Frontend** — run `npm run build` in `client/` with `REACT_APP_API_BASE_URL=https://<api-host>`, then serve `build/` as a single-page app (unknown paths must fall back to `index.html`). `client/Caddyfile` and `client/nixpacks.toml` are a working setup for serving it with Caddy.
 4. **Google OAuth** — add the production frontend origin and callback URL to your OAuth client.

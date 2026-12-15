@@ -16,6 +16,7 @@ require('./models/SchoolConfig');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const { applySchemaUpgrades } = require('./utils/schemaUpgrades');
 const runMigration = process.env.RUN_MIGRATION === 'true';
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -178,7 +179,9 @@ if(runMigration){
 sequelize.authenticate()
   .then(() => {
     console.log('Database connected successfully');
-    sequelize.sync().then(async ()=>{
+    // sync() only creates missing tables; applySchemaUpgrades() then adds
+    // any missing columns to existing ones. Neither changes existing data.
+    sequelize.sync().then(()=> applySchemaUpgrades()).then(async ()=>{
       await schoolSettings.reload();
       app.listen(PORT, () => console.log(`Server running on port:${PORT}`));
       console.log("Listening");

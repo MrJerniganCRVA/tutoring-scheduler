@@ -22,6 +22,7 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { format } from 'date-fns';
+import RoomForDay from './RoomForDay';
 import apiService from '../utils/apiService';
 import {useTutoring} from '../contexts/TutoringContext.js'
 import { getMyStudents } from '../utils/enrollments';
@@ -342,6 +343,7 @@ const BulkTutoring = () => {
                   disabled={loading}
                 />
               </LocalizationProvider>
+              {selectedDate && <RoomForDay date={selectedDate} />}
               
               <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>
                 Select Lunch Periods:

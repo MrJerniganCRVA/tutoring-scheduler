@@ -15,6 +15,8 @@ const Teacher = require('./models/Teacher');
 const Student = require('./models/Student');
 const Enrollment = require('./models/Enrollment');
 const TutoringRequest = require('./models/TutoringRequest');
+require('./models/Notification');
+require('./models/RoomOverride');
 
 // Function to initialize database and add test data
 async function initDatabase() {
@@ -39,7 +41,8 @@ async function initDatabase() {
         last_name:'Johnson',
         email: 'ajohnson@school.edu',
         subject: 'Math',
-        lunch: 'A'
+        lunch: 'A',
+        default_room: '101'
       },
       {
         id: 2,
@@ -47,7 +50,8 @@ async function initDatabase() {
         last_name: 'Smith',
         email: 'bsmith@school.edu',
         subject: 'Humanities',
-        lunch: 'B'
+        lunch: 'B',
+        default_room: '103'
       },
       {
         id: 3,
@@ -55,7 +59,8 @@ async function initDatabase() {
         last_name: 'Williams',
         email: 'cwilliams@school.edu',
         subject: 'Science',
-        lunch: 'C'
+        lunch: 'C',
+        default_room: '205'
       },
       {
         id: 4,
@@ -63,7 +68,8 @@ async function initDatabase() {
         last_name: 'Locke',
         email: 'dlocke@school.edu',
         subject: 'CS',
-        lunch: 'D'
+        lunch: 'D',
+        default_room: 'Library'
       }, {
         // Change this email to your own Google account before seeding, or
         // you won't be able to sign in to the sample data.
@@ -73,7 +79,8 @@ async function initDatabase() {
         email: 'demo.admin@coderva.org',
         subject:'CS',
         lunch: 'C',
-        is_admin: true
+        is_admin: true,
+        default_room: '210'
       }
     ]);
 

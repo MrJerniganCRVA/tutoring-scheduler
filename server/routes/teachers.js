@@ -2,8 +2,9 @@ const express = require('express');
 const router = express.Router();
 const Teacher = require('../models/Teacher');
 const auth = require('../middleware/auth');
+const { normalizeRoom } = require('../utils/rooms');
 
-const SAFE_ATTRS = ['id', 'first_name', 'last_name', 'email', 'subject', 'lunch', 'is_admin', 'active'];
+const SAFE_ATTRS = ['id', 'first_name', 'last_name', 'email', 'subject', 'lunch', 'default_room', 'is_admin', 'active'];
 
 // Thrown for expected, client-facing failures so callers can respond 400 vs 500.
 class TeacherInputError extends Error {}
@@ -51,7 +52,7 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 // Shared creation logic used by both the single-teacher and bulk-import routes.
-async function createTeacherRecord({ id, first_name, last_name, email, subject, lunch }) {
+async function createTeacherRecord({ id, first_name, last_name, email, subject, lunch, default_room }) {
   if (!id || !first_name || !last_name || !email || !subject) {
     throw new TeacherInputError('id, first_name, last_name, email, and subject are required');
   }
@@ -65,8 +66,15 @@ async function createTeacherRecord({ id, first_name, last_name, email, subject, 
     throw new TeacherInputError(`A teacher with email ${email} already exists.`);
   }
 
+  let room;
   try {
-    return await Teacher.create({ id, first_name, last_name, email, subject, lunch: lunch || null });
+    room = normalizeRoom(default_room);
+  } catch (err) {
+    throw new TeacherInputError(err.message);
+  }
+
+  try {
+    return await Teacher.create({ id, first_name, last_name, email, subject, lunch: lunch || null, default_room: room });
   } catch (err) {
     if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
       throw new TeacherInputError(err.errors?.[0]?.message || 'Invalid teacher data.');
@@ -139,6 +147,7 @@ router.put('/:id', auth, async (req, res) => {
     if (!teacher) return res.status(404).json({ msg: 'Teacher not found' });
 
     const { first_name, last_name, email, subject, lunch, is_admin, active } = req.body;
+    const default_room = req.body.default_room === undefined ? undefined : normalizeRoom(req.body.default_room);
 
     if (email !== undefined && email !== teacher.email) {
       const email_exists = await Teacher.findOne({ where: { email } });
@@ -155,7 +164,7 @@ router.put('/:id', auth, async (req, res) => {
     }
 
     const updates = {};
-    for (const [field, val] of Object.entries({ first_name, last_name, email, subject, lunch, is_admin, active })) {
+    for (const [field, val] of Object.entries({ first_name, last_name, email, subject, lunch, default_room, is_admin, active })) {
       if (val !== undefined) updates[field] = val;
     }
 
@@ -163,7 +172,7 @@ router.put('/:id', auth, async (req, res) => {
     const updated = await Teacher.findByPk(req.params.id, { attributes: SAFE_ATTRS });
     res.json(updated);
   } catch (err) {
-    if (err.status === 403) return res.status(403).json({ msg: err.message });
+    if (err.status === 403 || err.status === 400) return res.status(err.status).json({ msg: err.message });
     if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
       return res.status(400).json({ msg: err.errors?.[0]?.message || 'Invalid teacher data.' });
     }

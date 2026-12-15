@@ -30,6 +30,12 @@ const Teacher = sequelize.define('Teacher', {
       isIn: [['A','B','C','D']]
     }
   },
+  // Where this teacher tutors unless they set a different room for a date
+  // (models/RoomOverride.js). Free text: "103", "Library", "Gym B".
+  default_room:{
+    type:DataTypes.STRING,
+    allowNull:true
+  },
   google_id:{
     type: DataTypes.STRING,
     allowNull: true,

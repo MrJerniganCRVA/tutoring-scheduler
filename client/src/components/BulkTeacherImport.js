@@ -22,11 +22,11 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
 import apiService from '../utils/apiService';
 
-const CSV_HEADER = 'teacher_id,first_name,last_name,email,subject,lunch';
+const CSV_HEADER = 'teacher_id,first_name,last_name,email,subject,lunch,room';
 const LUNCHES = ['A', 'B', 'C', 'D'];
 
 function downloadTemplate() {
-  const example = '10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B';
+  const example = '10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B,103';
   const csv = [CSV_HEADER, example].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
@@ -77,7 +77,7 @@ function parseCSV(text, existingTeachers) {
       if (parts.length < 5) {
         return { csvRowNum, status: 'error', reason: 'Invalid row format (expected at least 5 columns)' };
       }
-      const [teacherId, first_name, last_name, email, subject, lunch = ''] = parts.map(p => p.trim());
+      const [teacherId, first_name, last_name, email, subject, lunch = '', room = ''] = parts.map(p => p.trim());
 
       if (!teacherId || !/^\d+$/.test(teacherId)) {
         return { csvRowNum, teacherId, status: 'error', reason: 'Teacher ID must be a number' };
@@ -114,6 +114,7 @@ function parseCSV(text, existingTeachers) {
       return {
         csvRowNum, teacherId, first_name, last_name, email, subject,
         lunch: lunch ? lunch.toUpperCase() : null,
+        room: room || null,
         status: 'ok'
       };
     });
@@ -176,7 +177,8 @@ const BulkTeacherImport = ({ open, onClose, onComplete, teachers }) => {
         last_name: r.last_name,
         email: r.email,
         subject: r.subject,
-        lunch: r.lunch
+        lunch: r.lunch,
+        default_room: r.room
       }));
     setSubmitting(true);
     setParseError('');
@@ -206,10 +208,10 @@ const BulkTeacherImport = ({ open, onClose, onComplete, teachers }) => {
               Upload a CSV file to create new teachers. The file must have these columns:
             </Typography>
             <Paper variant="outlined" sx={{ p: 1.5, mb: 2, fontFamily: 'monospace', fontSize: '0.8rem', bgcolor: 'grey.50', whiteSpace: 'pre', overflowX: 'auto' }}>
-              {CSV_HEADER + '\n10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B'}
+              {CSV_HEADER + '\n10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B,103'}
             </Paper>
             <Typography variant="body2" sx={{ mb: 2 }}>
-              <strong>Tip:</strong> <code>lunch</code> is optional (one of A/B/C/D) and can be left blank.
+              <strong>Tip:</strong> <code>lunch</code> (one of A/B/C/D) and <code>room</code> (the teacher's default tutoring room, e.g. 103) are optional and can be left blank.
               Rows with a teacher ID or email that already exists are skipped as errors — use the roster's edit
               instead for existing teachers.
             </Typography>
@@ -267,6 +269,7 @@ const BulkTeacherImport = ({ open, onClose, onComplete, teachers }) => {
                       <TableCell><strong>Email</strong></TableCell>
                       <TableCell><strong>Subject</strong></TableCell>
                       <TableCell align="center"><strong>Lunch</strong></TableCell>
+                      <TableCell align="center"><strong>Room</strong></TableCell>
                       <TableCell><strong>Status</strong></TableCell>
                     </TableRow>
                   </TableHead>
@@ -282,6 +285,7 @@ const BulkTeacherImport = ({ open, onClose, onComplete, teachers }) => {
                           <TableCell>{row.email ?? '—'}</TableCell>
                           <TableCell>{row.subject ?? '—'}</TableCell>
                           <TableCell align="center">{row.lunch ?? '—'}</TableCell>
+                          <TableCell align="center">{row.room ?? '—'}</TableCell>
                           <TableCell>
                             <Chip label={cfg.label} color={cfg.color} size="small" />
                             {row.reason && (

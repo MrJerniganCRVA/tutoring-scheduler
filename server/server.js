@@ -155,6 +155,7 @@ app.use('/api/calendar', apiLimiter, require('./routes/calendar'));
 app.use('/api/notifications', apiLimiter, require('./routes/notifications'));
 app.use('/api/caseload', apiLimiter, require('./routes/caseload'));
 app.use('/api/settings', apiLimiter, require('./routes/settings'));
+app.use('/api/rooms', apiLimiter, require('./routes/rooms'));
 app.use('/api/admin', apiLimiter, require('./middleware/auth'), require('./middleware/requireAdmin'), require('./routes/admin'));
 
 

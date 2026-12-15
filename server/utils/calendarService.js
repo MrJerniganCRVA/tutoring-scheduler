@@ -59,6 +59,9 @@ async function upsertCalendarEvent(teacherId, eventDetails, existingEventId = nu
   const event = {
     summary: eventDetails.summary,
     description: eventDetails.description,
+    // Google's own "where" field: it shows in the student's calendar and in
+    // the invite email. Null clears it on an update.
+    location: eventDetails.location || null,
     start: {
       dateTime: eventDetails.startDateTime,
       timeZone: schoolTimeZone,
@@ -164,6 +167,31 @@ async function removeAttendeeFromEvent(teacherId, eventId, studentEmail) {
   }
 }
 
+// Move an event the app created to a new room. `sendUpdates: 'all'` is what
+// emails the attendees the new location, so the teacher doesn't have to
+// resend anything. Like removeAttendeeFromEvent, an event that is already gone
+// counts as done.
+async function updateEventLocation(teacherId, eventId, location) {
+  const oauth2Client = await getOAuth2Client(teacherId);
+  const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+
+  try {
+    await calendar.events.patch({
+      calendarId: 'primary',
+      eventId,
+      resource: { location: location || null },
+      sendUpdates: 'all'
+    });
+    return { action: 'updated' };
+  } catch (error) {
+    if (error.code === 404 || error.code === 410) {
+      return { action: 'gone' };
+    }
+    console.error('Calendar API error updating location:', error.message);
+    throw error;
+  }
+}
+
 // A request with non-contiguous lunches (e.g. A, B, D) needs one event per
 // contiguous chunk, so `calendar_event_id` holds a comma-separated list ordered
 // by chunk index ("idAB,idD"). A legacy single id is simply chunk 0. Positions
@@ -182,6 +210,7 @@ function joinEventIds(ids) {
 module.exports = {
   upsertCalendarEvent,
   removeAttendeeFromEvent,
+  updateEventLocation,
   parseEventIds,
   joinEventIds
 };

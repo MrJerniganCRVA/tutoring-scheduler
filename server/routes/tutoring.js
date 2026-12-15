@@ -26,6 +26,7 @@ const {
 } = require('../utils/tutoringScope');
 const { removeAttendeeFromEvent, parseEventIds } = require('../utils/calendarService');
 const { isTutoringDay, noPriorityMessage } = require('../utils/schoolCalendar');
+const { attachRooms } = require('../utils/rooms');
 
 // Pull a student off every Google Calendar event a request was sent as (one
 // per contiguous lunch chunk, so an A,B,D booking has two). `teacherId` is the
@@ -198,7 +199,7 @@ router.get('/:id', auth, async (req, res) => {
       return res.status(404).json({ msg: 'Tutoring Event not found' });
     }
 
-    res.json(lean);
+    res.json(await attachRooms(lean));
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
@@ -277,7 +278,7 @@ router.get('/', auth, async (req, res) => {
       include: buildRequestInclude(scope, rrMainTeacherId),
       order: [['date', 'ASC']]
     });
-    res.json(requests.map(toLeanRequest));
+    res.json(await attachRooms(requests.map(toLeanRequest)));
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
@@ -339,7 +340,7 @@ router.post('/', auth, async (req, res) => {
       });
       //Fetch the created request
       const request = await TutoringRequest.findByPk(newRequest.id, { include: OWN_REQUEST_INCLUDE });
-      return res.json(toLeanRequest(request));
+      return res.json(await attachRooms(toLeanRequest(request)));
     }
     //a conflict exists need to figure out who has priority
     
@@ -413,7 +414,7 @@ router.post('/', auth, async (req, res) => {
       const request = await TutoringRequest.findByPk(newRequest.id, { include: OWN_REQUEST_INCLUDE });
 
       return res.json({
-        request: toLeanRequest(request),
+        request: await attachRooms(toLeanRequest(request)),
         overrideInfo: {
           overriddenTeacher: `${existingTeacher.first_name} ${existingTeacher.last_name}`,
           overriddenSubject: existingTeacher.subject,
@@ -532,7 +533,7 @@ router.patch('/:id/attendance', auth, async (req, res) => {
     await request.update({ absent, absentMarkedAt: absent ? new Date() : null });
 
     const updated = await TutoringRequest.findByPk(request.id, { include: OWN_REQUEST_INCLUDE });
-    res.json(toLeanRequest(updated));
+    res.json(await attachRooms(toLeanRequest(updated)));
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');

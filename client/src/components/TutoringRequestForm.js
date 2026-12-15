@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import apiService from '../utils/apiService';
 import PriorityDatePicker from './PriorityDatePicker.js';
+import RoomForDay from './RoomForDay';
 import {useTutoring} from '../contexts/TutoringContext.js';
 import { getMyStudents } from '../utils/enrollments';
 
@@ -313,6 +314,7 @@ const TutoringRequestForm = () => {
               label="Select Tutoring Date"
             
             />
+            {selectedDate && <RoomForDay date={selectedDate} />}
           
           <Typography variant="subtitle1" gutterBottom sx={{ mt: 2 }}>
             Select Lunch Periods:

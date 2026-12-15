@@ -10,6 +10,7 @@ require('./models/Enrollment');
 require('./models/TutoringRequest');
 require('./models/Notification');
 require('./models/SchoolConfig');
+require('./models/RoomOverride');
 
 async function migrate(){
     try{

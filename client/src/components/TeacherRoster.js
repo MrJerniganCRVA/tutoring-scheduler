@@ -31,11 +31,12 @@ import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
 import apiService from '../utils/apiService';
 import BulkTeacherImport from './BulkTeacherImport';
+import { roomLabel } from '../utils/rooms';
 
 const LUNCHES = ['A', 'B', 'C', 'D'];
 
-const emptyAddState = { id: '', first_name: '', last_name: '', email: '', subject: '', lunch: '' };
-const emptyEditState = { first_name: '', last_name: '', email: '', subject: '', lunch: '', is_admin: false, active: true };
+const emptyAddState = { id: '', first_name: '', last_name: '', email: '', subject: '', lunch: '', default_room: '' };
+const emptyEditState = { first_name: '', last_name: '', email: '', subject: '', lunch: '', default_room: '', is_admin: false, active: true };
 
 const TeacherRoster = ({ currentUserId }) => {
   const [teachers, setTeachers] = useState([]);
@@ -84,6 +85,7 @@ const TeacherRoster = ({ currentUserId }) => {
       email: teacher.email,
       subject: teacher.subject,
       lunch: teacher.lunch ?? '',
+      default_room: teacher.default_room ?? '',
       is_admin: teacher.is_admin,
       active: teacher.active
     });
@@ -140,7 +142,8 @@ const TeacherRoster = ({ currentUserId }) => {
         last_name: addFields.last_name.trim(),
         email: addFields.email.trim(),
         subject: addFields.subject.trim(),
-        lunch: addFields.lunch || null
+        lunch: addFields.lunch || null,
+        default_room: addFields.default_room.trim() || null
       });
       setAddOpen(false);
       await fetchData();
@@ -201,6 +204,7 @@ const TeacherRoster = ({ currentUserId }) => {
               <TableCell><strong>Email</strong></TableCell>
               <TableCell><strong>Subject</strong></TableCell>
               <TableCell align="center"><strong>Lunch</strong></TableCell>
+              <TableCell align="center"><strong>Default Room</strong></TableCell>
               <TableCell align="center"><strong>Admin</strong></TableCell>
               <TableCell align="center"><strong>Status</strong></TableCell>
               <TableCell align="center"><strong>Edit</strong></TableCell>
@@ -209,7 +213,7 @@ const TeacherRoster = ({ currentUserId }) => {
           <TableBody>
             {filteredTeachers.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} align="center">No teachers found.</TableCell>
+                <TableCell colSpan={8} align="center">No teachers found.</TableCell>
               </TableRow>
             ) : (
               filteredTeachers.map(teacher => (
@@ -218,6 +222,7 @@ const TeacherRoster = ({ currentUserId }) => {
                   <TableCell>{teacher.email}</TableCell>
                   <TableCell>{teacher.subject}</TableCell>
                   <TableCell align="center">{teacher.lunch ?? '—'}</TableCell>
+                  <TableCell align="center">{teacher.default_room ? roomLabel(teacher.default_room) : '—'}</TableCell>
                   <TableCell align="center">
                     {teacher.is_admin && <Chip label="Admin" color="primary" size="small" />}
                   </TableCell>
@@ -287,6 +292,16 @@ const TeacherRoster = ({ currentUserId }) => {
               {LUNCHES.map(l => <MenuItem key={l} value={l}>{l}</MenuItem>)}
             </Select>
           </FormControl>
+          <TextField
+            label="Default room"
+            placeholder="e.g. 103 or Library"
+            helperText="Where this teacher tutors. They can change it for a single day when booking."
+            fullWidth
+            margin="dense"
+            inputProps={{ maxLength: 40 }}
+            value={editFields.default_room}
+            onChange={e => setEditFields(prev => ({ ...prev, default_room: e.target.value }))}
+          />
           <FormControlLabel
             control={
               <Checkbox
@@ -373,6 +388,15 @@ const TeacherRoster = ({ currentUserId }) => {
               {LUNCHES.map(l => <MenuItem key={l} value={l}>{l}</MenuItem>)}
             </Select>
           </FormControl>
+          <TextField
+            label="Default room"
+            placeholder="e.g. 103 or Library"
+            fullWidth
+            margin="dense"
+            inputProps={{ maxLength: 40 }}
+            value={addFields.default_room}
+            onChange={e => setAddFields(prev => ({ ...prev, default_room: e.target.value }))}
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setAddOpen(false)} disabled={addSaving}>Cancel</Button>

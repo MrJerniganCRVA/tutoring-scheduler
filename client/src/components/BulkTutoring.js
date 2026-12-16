@@ -36,6 +36,8 @@ const BulkTutoring = () => {
   // State for form fields
   const {createSession, dismissOverride} = useTutoring();
   const [selectedDate, setSelectedDate] = useState(null);
+  // A tutor's id when sending the students to a tutor; null to book them yourself.
+  const [tutorId, setTutorId] = useState(null);
   const [lunches, setLunches] = useState({
     A: false,
     B: false,
@@ -190,7 +192,8 @@ const BulkTutoring = () => {
           const formData = {
             studentId: student.id,
             date: dateObject,
-            lunches
+            lunches,
+            tutorId
           };
           const result = await createSession(formData);
           if(result.success){
@@ -242,6 +245,7 @@ const BulkTutoring = () => {
       if (failedStudents.length === 0) {
         setSelectedStudents([]);
         setSelectedDate(null);
+        setTutorId(null);
         setLunches({
           A: false,
           B: false,
@@ -343,7 +347,7 @@ const BulkTutoring = () => {
                   disabled={loading}
                 />
               </LocalizationProvider>
-              {selectedDate && <RoomForDay date={selectedDate} />}
+              {selectedDate && <RoomForDay date={selectedDate} tutorId={tutorId} onTutorChange={setTutorId} />}
               
               <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>
                 Select Lunch Periods:

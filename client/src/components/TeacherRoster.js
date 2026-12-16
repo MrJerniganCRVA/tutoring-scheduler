@@ -36,7 +36,7 @@ import { roomLabel } from '../utils/rooms';
 const LUNCHES = ['A', 'B', 'C', 'D'];
 
 const emptyAddState = { id: '', first_name: '', last_name: '', email: '', subject: '', lunch: '', default_room: '' };
-const emptyEditState = { first_name: '', last_name: '', email: '', subject: '', lunch: '', default_room: '', is_admin: false, active: true };
+const emptyEditState = { first_name: '', last_name: '', email: '', subject: '', lunch: '', default_room: '', is_admin: false, is_tutor: false, active: true };
 
 const TeacherRoster = ({ currentUserId }) => {
   const [teachers, setTeachers] = useState([]);
@@ -87,6 +87,7 @@ const TeacherRoster = ({ currentUserId }) => {
       lunch: teacher.lunch ?? '',
       default_room: teacher.default_room ?? '',
       is_admin: teacher.is_admin,
+      is_tutor: Boolean(teacher.is_tutor),
       active: teacher.active
     });
     setEditError('');
@@ -220,7 +221,10 @@ const TeacherRoster = ({ currentUserId }) => {
                 <TableRow key={teacher.id} hover>
                   <TableCell>{teacher.first_name} {teacher.last_name}</TableCell>
                   <TableCell>{teacher.email}</TableCell>
-                  <TableCell>{teacher.subject}</TableCell>
+                  <TableCell>
+                    {teacher.subject}
+                    {teacher.is_tutor && <Chip label="Tutor" variant="outlined" size="small" sx={{ ml: 1 }} />}
+                  </TableCell>
                   <TableCell align="center">{teacher.lunch ?? '—'}</TableCell>
                   <TableCell align="center">{teacher.default_room ? roomLabel(teacher.default_room) : '—'}</TableCell>
                   <TableCell align="center">
@@ -319,6 +323,15 @@ const TeacherRoster = ({ currentUserId }) => {
               />
             }
             label={editTeacher?.id === currentUserId ? 'Admin (cannot remove your own access)' : 'Admin'}
+          />
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={editFields.is_tutor}
+                onChange={e => setEditFields(prev => ({ ...prev, is_tutor: e.target.checked }))}
+              />
+            }
+            label="Tutor"
           />
         </DialogContent>
         <DialogActions>

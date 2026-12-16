@@ -12,7 +12,9 @@ const sequelize = require('../config/db');
 // Prefer this over RUN_MIGRATION (sync({ alter: true })), which rewrites every
 // column of every table to match the models.
 const ADDED_COLUMNS = [
-  { table: 'Teachers', column: 'default_room', definition: { type: DataTypes.STRING, allowNull: true } }
+  { table: 'Teachers', column: 'default_room', definition: { type: DataTypes.STRING, allowNull: true } },
+  { table: 'Teachers', column: 'is_tutor', definition: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false } },
+  { table: 'TutoringRequests', column: 'SentById', definition: { type: DataTypes.INTEGER, allowNull: true } }
 ];
 
 async function applySchemaUpgrades() {

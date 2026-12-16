@@ -6,135 +6,187 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const { upsertCalendarEvent, parseEventIds, joinEventIds } = require('../utils/calendarService');
 const TutoringRequest = require('../models/TutoringRequest');
+const Teacher = require('../models/Teacher');
 const Student = require('../models/Student');
 const { roomFor, roomLabel, inviteTitle } = require('../utils/rooms');
 const { Op } = require('sequelize');
 
+// Creates/updates the calendar events for one organizer's future sessions.
+// The organizer is the session's teacher: the signed-in teacher for their own
+// sessions, or a tutor for students sent to them - so one tutor event per
+// lunch block lists every student coming, whoever sent them. Every active
+// future request is grouped (sent ones included) so existing event ids are
+// found and no student is dropped when an event is updated.
+async function syncInvitesFor(organizer) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const allRequests = await TutoringRequest.findAll({
+    where: {
+      TeacherId: organizer.id,
+      // Cancelled requests must be excluded, not just skipped: an overridden
+      // request that still reached this query would put its student back on
+      // the attendee list of an event they were just withdrawn from.
+      status: 'active',
+      date: {
+        [Op.gte]: today // Only future dates
+      }
+    },
+    include: [
+      { model: Student, attributes: ['id', 'first_name', 'last_name', 'email'] }
+    ]
+  });
+
+  const results = [];
+  if (!allRequests.some(r => !r.invite_sent)) return results;
+
+  // Group ALL requests by date AND time slot (merging contiguous lunches).
+  // Including sent requests ensures: (a) their calendar_event_id is discoverable,
+  // and (b) their students are included in the attendee list so they aren't dropped
+  // when Google Calendar replaces the attendee list on an update.
+  const groupedByDateAndTime = groupByDateAndTimeSlot(allRequests);
+
+  // Snapshot which requests are pending *before* any group is processed. A
+  // request with non-contiguous lunches (A, B, D) sits in two groups, and
+  // reading the live `invite_sent` flag would make the second group skip it
+  // once the first group has marked it sent.
+  const pendingIds = new Set(allRequests.filter(r => !r.invite_sent).map(r => r.id));
+
+
+  // The teacher's room on each date, looked up once per date. A room
+  // override covers the whole day, so every event that day shares it.
+  const roomByDate = new Map();
+  const roomOn = async (date) => {
+    if (!roomByDate.has(date)) {
+      roomByDate.set(date, (await roomFor(organizer.id, date)).room);
+    }
+    return roomByDate.get(date);
+  };
+
+  // For each unique date+time combination
+  for (const group of groupedByDateAndTime) {
+    // Skip groups where every request has already been sent
+    const pendingInGroup = group.entries.filter(e => pendingIds.has(e.request.id));
+    if (pendingInGroup.length === 0) continue;
+
+    // Find this chunk's existing event from any request in the group. Each
+    // request stores one id per chunk, so look up the slot for this chunk -
+    // otherwise the D group of an A,B,D request would pick up (and move) the
+    // A+B event.
+    const existingEventId = group.entries
+      .map(e => parseEventIds(e.request.calendar_event_id)[e.chunkIndex])
+      .find(Boolean);
+
+    // Exclude students whose requests are manually marked (invite_sent=true, calendar_event_id=null)
+    // so the app never sends a duplicate Google Calendar invite for teacher-handled students.
+    const manuallyMarkedStudentIds = new Set(
+      group.requests
+        .filter(r => r.invite_sent && !r.calendar_event_id)
+        .map(r => r.Student.id)
+    );
+    const groupAttendees = group.students
+      .filter(s => !manuallyMarkedStudentIds.has(s.id))
+      .map(student => ({
+        email: student.email,
+        displayName: `${student.first_name} ${student.last_name}`
+      }));
+
+    // If every student in this group was manually marked, skip the Google Calendar call
+    if (groupAttendees.length === 0) continue;
+
+    const eventDetails = {
+      summary: inviteTitle(organizer.last_name, await roomOn(group.date)),
+      description: `Tutoring session today during ${schoolSettings.get('homeroomLabel')}.`,
+      location: roomLabel(await roomOn(group.date)),
+      startDateTime: group.startDateTime,
+      endDateTime: group.endDateTime,
+      // Include all non-manually-marked students so existing attendees are not dropped
+      attendees: groupAttendees
+    };
+
+    // Create or update the event
+    const event = await upsertCalendarEvent(organizer.id, eventDetails, existingEventId);
+
+    // Record this chunk's event on each previously-unsent request; avoid
+    // clobbering already-sent records. A request is only marked sent once
+    // every one of its chunks has an event, so a failure partway through
+    // leaves it pending and the next run reuses the events already created.
+    for (const { request, chunkIndex, chunkCount } of pendingInGroup) {
+      const eventIds = parseEventIds(request.calendar_event_id);
+      eventIds[chunkIndex] = event.id;
+      const allChunksSent = Array.from({ length: chunkCount }, (_, i) => eventIds[i]).every(Boolean);
+      await request.update({
+        invite_sent: allChunksSent,
+        invite_sent_at: allChunksSent ? new Date() : null,
+        calendar_event_id: joinEventIds(eventIds)
+      });
+    }
+
+    results.push({
+      organizerId: organizer.id,
+      action: existingEventId ? 'updated' : 'created',
+      eventId: event.id,
+      date: group.date,
+      timeSlot: group.timeSlot,
+      studentCount: groupAttendees.length
+    });
+  }
+
+  return results;
+}
+
 // @route   POST /api/calendar/send-invites
-// @desc    Create/update calendar invites for pending tutoring requests
+// @desc    Create/update calendar invites for pending tutoring requests: the
+//          teacher's own, and those of students they sent to a tutor (sent
+//          from the tutor's calendar).
 // @access  Private
 router.post('/send-invites', auth, async (req, res) => {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Get ALL future tutoring requests for this teacher (sent and unsent) so that
-    // already-sent requests can provide their calendar_event_id when adding new
-    // students to an existing event, and so all attendees are included on updates.
-    const allRequests = await TutoringRequest.findAll({
+    const sentTo = await TutoringRequest.findAll({
       where: {
-        TeacherId: req.teacher.id,
-        // Cancelled requests must be excluded, not just skipped: an overridden
-        // request that still reached this query would put its student back on
-        // the attendee list of an event they were just withdrawn from.
+        SentById: req.teacher.id,
         status: 'active',
-        date: {
-          [Op.gte]: today // Only future dates
-        }
+        invite_sent: false,
+        date: { [Op.gte]: today }
       },
-      include: [
-        { model: Student, attributes: ['id', 'first_name', 'last_name', 'email'] }
-      ]
+      attributes: ['TeacherId'],
+      raw: true
     });
+    const tutorIds = [...new Set(sentTo.map(r => r.TeacherId))].filter(id => id !== req.teacher.id);
+    const tutors = tutorIds.length
+      ? await Teacher.findAll({ where: { id: tutorIds }, attributes: ['id', 'last_name'], raw: true })
+      : [];
 
-    // Early-exit only when nothing is pending (avoids processing fully-sent groups)
-    const anyPending = allRequests.some(r => !r.invite_sent);
-    if (!anyPending) {
-      return res.status(200).json({
-        msg: 'All invites are up to date!',
-        results: []
+    const results = [...await syncInvitesFor({ id: req.teacher.id, last_name: req.user.last_name })];
+    // Students sent to a tutor go out from the tutor's calendar, which needs
+    // the tutor to have signed in once. One tutor failing doesn't undo the
+    // invites already sent; it's reported so the teacher knows who's missing.
+    const failedTutors = [];
+    for (const tutor of tutors) {
+      try {
+        results.push(...await syncInvitesFor(tutor));
+      } catch (err) {
+        console.error(`Error sending invites from tutor ${tutor.id}:`, err.message);
+        failedTutors.push(tutor.last_name);
+      }
+    }
+
+    if (failedTutors.length > 0) {
+      return res.status(500).json({
+        msg: 'Failed to create some calendar invites',
+        details: `Invites for students sent to ${failedTutors.join(', ')} couldn't be sent. `
+          + 'They need to sign in to the app once before invites can go out from their calendar.',
+        results
       });
     }
 
-    // Group ALL requests by date AND time slot (merging contiguous lunches).
-    // Including sent requests ensures: (a) their calendar_event_id is discoverable,
-    // and (b) their students are included in the attendee list so they aren't dropped
-    // when Google Calendar replaces the attendee list on an update.
-    const groupedByDateAndTime = groupByDateAndTimeSlot(allRequests);
-
-    // Snapshot which requests are pending *before* any group is processed. A
-    // request with non-contiguous lunches (A, B, D) sits in two groups, and
-    // reading the live `invite_sent` flag would make the second group skip it
-    // once the first group has marked it sent.
-    const pendingIds = new Set(allRequests.filter(r => !r.invite_sent).map(r => r.id));
-
-    const results = [];
-
-    // The teacher's room on each date, looked up once per date. A room
-    // override covers the whole day, so every event that day shares it.
-    const roomByDate = new Map();
-    const roomOn = async (date) => {
-      if (!roomByDate.has(date)) {
-        roomByDate.set(date, (await roomFor(req.teacher.id, date)).room);
-      }
-      return roomByDate.get(date);
-    };
-
-    // For each unique date+time combination
-    for (const group of groupedByDateAndTime) {
-      // Skip groups where every request has already been sent
-      const pendingInGroup = group.entries.filter(e => pendingIds.has(e.request.id));
-      if (pendingInGroup.length === 0) continue;
-
-      // Find this chunk's existing event from any request in the group. Each
-      // request stores one id per chunk, so look up the slot for this chunk -
-      // otherwise the D group of an A,B,D request would pick up (and move) the
-      // A+B event.
-      const existingEventId = group.entries
-        .map(e => parseEventIds(e.request.calendar_event_id)[e.chunkIndex])
-        .find(Boolean);
-
-      // Exclude students whose requests are manually marked (invite_sent=true, calendar_event_id=null)
-      // so the app never sends a duplicate Google Calendar invite for teacher-handled students.
-      const manuallyMarkedStudentIds = new Set(
-        group.requests
-          .filter(r => r.invite_sent && !r.calendar_event_id)
-          .map(r => r.Student.id)
-      );
-      const groupAttendees = group.students
-        .filter(s => !manuallyMarkedStudentIds.has(s.id))
-        .map(student => ({
-          email: student.email,
-          displayName: `${student.first_name} ${student.last_name}`
-        }));
-
-      // If every student in this group was manually marked, skip the Google Calendar call
-      if (groupAttendees.length === 0) continue;
-
-      const eventDetails = {
-        summary: inviteTitle(req.user.last_name, await roomOn(group.date)),
-        description: `Tutoring session today during ${schoolSettings.get('homeroomLabel')}.`,
-        location: roomLabel(await roomOn(group.date)),
-        startDateTime: group.startDateTime,
-        endDateTime: group.endDateTime,
-        // Include all non-manually-marked students so existing attendees are not dropped
-        attendees: groupAttendees
-      };
-
-      // Create or update the event
-      const event = await upsertCalendarEvent(req.teacher.id, eventDetails, existingEventId);
-
-      // Record this chunk's event on each previously-unsent request; avoid
-      // clobbering already-sent records. A request is only marked sent once
-      // every one of its chunks has an event, so a failure partway through
-      // leaves it pending and the next run reuses the events already created.
-      for (const { request, chunkIndex, chunkCount } of pendingInGroup) {
-        const eventIds = parseEventIds(request.calendar_event_id);
-        eventIds[chunkIndex] = event.id;
-        const allChunksSent = Array.from({ length: chunkCount }, (_, i) => eventIds[i]).every(Boolean);
-        await request.update({
-          invite_sent: allChunksSent,
-          invite_sent_at: allChunksSent ? new Date() : null,
-          calendar_event_id: joinEventIds(eventIds)
-        });
-      }
-
-      results.push({
-        action: existingEventId ? 'updated' : 'created',
-        eventId: event.id,
-        date: group.date,
-        timeSlot: group.timeSlot,
-        studentCount: groupAttendees.length
+    if (results.length === 0) {
+      return res.status(200).json({
+        msg: 'All invites are up to date!',
+        results: []
       });
     }
 
@@ -159,7 +211,7 @@ router.get('/pending-count', auth, async (req, res) => {
 
     const count = await TutoringRequest.count({
       where: {
-        TeacherId: req.teacher.id,
+        [Op.or]: [{ TeacherId: req.teacher.id }, { SentById: req.teacher.id }],
         status: 'active',
         date: {
           [Op.gte]: today
@@ -181,7 +233,11 @@ router.get('/pending-count', auth, async (req, res) => {
 router.patch('/mark-sent/:id', auth, async (req, res) => {
   try {
     const request = await TutoringRequest.findOne({
-      where: { id: req.params.id, TeacherId: req.teacher.id, status: 'active' }
+      where: {
+        id: req.params.id,
+        [Op.or]: [{ TeacherId: req.teacher.id }, { SentById: req.teacher.id }],
+        status: 'active'
+      }
     });
 
     if (!request) {
@@ -202,7 +258,11 @@ router.patch('/mark-sent/:id', auth, async (req, res) => {
 router.patch('/unmark-sent/:id', auth, async (req, res) => {
   try {
     const request = await TutoringRequest.findOne({
-      where: { id: req.params.id, TeacherId: req.teacher.id, status: 'active' }
+      where: {
+        id: req.params.id,
+        [Op.or]: [{ TeacherId: req.teacher.id }, { SentById: req.teacher.id }],
+        status: 'active'
+      }
     });
 
     if (!request) {

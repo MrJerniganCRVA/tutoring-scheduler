@@ -154,6 +154,11 @@ const apiService = {
     return apiClient.get('/api/rooms', { params: { date } });
   },
 
+  // Tutors a teacher can send students to, with each tutor's room that day.
+  getTutors: async (date) => {
+    return apiClient.get('/api/rooms/tutors', { params: { date } });
+  },
+
   setRoom: async (date, room) => {
     return apiClient.put(`/api/rooms/${date}`, { room });
   },

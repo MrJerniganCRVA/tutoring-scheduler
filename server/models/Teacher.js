@@ -62,6 +62,14 @@ const Teacher = sequelize.define('Teacher', {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: true
+  },
+  // A tutor (e.g. the school's math tutor) has no classes of their own:
+  // other teachers send students to them. Any teacher booking tutoring can
+  // pick a tutor instead of themselves (see POST /api/tutoring, tutorId).
+  is_tutor: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
   }
 });
 

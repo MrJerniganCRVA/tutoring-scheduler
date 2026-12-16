@@ -38,6 +38,8 @@ const TutoringRequestForm = () => {
     C: false,
     D: false
   });
+  // A tutor's id when sending the student to a tutor; null to book them yourself.
+  const [tutorId, setTutorId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [fetchingStudents, setFetchingStudents] = useState(true);
   const [error, setError] = useState('');
@@ -119,6 +121,7 @@ const TutoringRequestForm = () => {
       D: false
     });
     setStudentLunchPeriod(null);
+    setTutorId(null);
   };
 
   const handleSubmit = async (event) => {
@@ -149,7 +152,7 @@ const TutoringRequestForm = () => {
     try {
       setLoading(true);
       let constructedDate = new Date(selectedDate.toISOString().split('T')[0]);
-      const formData = {studentId: selectedStudent, date: constructedDate, lunches};
+      const formData = {studentId: selectedStudent, date: constructedDate, lunches, tutorId};
       const result = await createSession(formData);
 
       if (result.success) {
@@ -314,7 +317,7 @@ const TutoringRequestForm = () => {
               label="Select Tutoring Date"
             
             />
-            {selectedDate && <RoomForDay date={selectedDate} />}
+            {selectedDate && <RoomForDay date={selectedDate} tutorId={tutorId} onTutorChange={setTutorId} />}
           
           <Typography variant="subtitle1" gutterBottom sx={{ mt: 2 }}>
             Select Lunch Periods:

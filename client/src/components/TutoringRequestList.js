@@ -178,7 +178,15 @@ const TutoringRequestList = () => {
                 {filteredRequests.map((request) => (
                   <TableRow key={request.id}>
                     <TableCell>{formatDate(request.date)}</TableCell>
-                    <TableCell>{getFullName(request.Student) || 'Unknown'}</TableCell>
+                    <TableCell>
+                      {getFullName(request.Student) || 'Unknown'}
+                      {request.SentById === teacherId && request.TeacherId !== teacherId && (
+                        <Chip label="Tutor" variant="outlined" size="small" sx={{ ml: 1 }} />
+                      )}
+                      {request.SentById && request.TeacherId === teacherId && request.SentBy && (
+                        <Chip label={`From ${request.SentBy.last_name}`} variant="outlined" size="small" sx={{ ml: 1 }} />
+                      )}
+                    </TableCell>
                     <TableCell>{getLunchPeriods(request)}</TableCell>
                     <TableCell>
                       <Chip 
@@ -213,11 +221,17 @@ const TutoringRequestList = () => {
                       </Box>
                     </TableCell>
                     <TableCell>
-                      <AttendanceToggle request={request} />
+                      {request.TeacherId === teacherId ? (
+                        <AttendanceToggle request={request} />
+                      ) : request.absent ? (
+                        <Chip label="Absent" color="warning" size="small" />
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">—</Typography>
+                      )}
                     </TableCell>
                     <TableCell align="right">
                       {request.status === 'active' && 
-                       request.Teacher?.id === teacherId && (
+                       (request.Teacher?.id === teacherId || request.SentById === teacherId) && (
                         <Button
                           variant="outlined"
                           color="error"

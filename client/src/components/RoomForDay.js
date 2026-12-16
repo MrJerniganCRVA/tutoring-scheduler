@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import apiService from '../utils/apiService';
 import { useTutoring } from '../contexts/TutoringContext';
-import { roomLabel } from '../utils/rooms';
+import { roomLabel, tutorLabel } from '../utils/rooms';
 import { toDateOnly, todayDateOnly } from '../utils/dates';
 
 const asDateOnly = (date) => (typeof date === 'string' ? date : toDateOnly(date));
@@ -23,13 +23,17 @@ const parseDateOnly = (value) => {
   return new Date(y, m - 1, d);
 };
 
-// "Your room: Room 103 [Default] [Change]"
+// "Your room: Room 103 [Default] [Change] [Math Tutor]"
+//
+// On the booking forms (onTutorChange given) each tutor gets a chip: tapping
+// it sends the students to that tutor instead, and the line shows the tutor's
+// room. Tapping it again books them with you.
 //
 // Teachers who stay in their own room never touch this: the default room is
 // used automatically. A teacher tutoring somewhere else that day changes it
 // here, which covers every booking they have that day and moves any calendar
 // invites already sent.
-const RoomForDay = ({ date, sx }) => {
+const RoomForDay = ({ date, sx, tutorId = null, onTutorChange }) => {
   const { refreshSessions } = useTutoring();
   const dateOnly = date ? asDateOnly(date) : null;
   const [info, setInfo] = useState(null);
@@ -38,6 +42,8 @@ const RoomForDay = ({ date, sx }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
+  const [tutors, setTutors] = useState([]);
+  const offerTutors = Boolean(onTutorChange);
 
   const load = useCallback(async () => {
     if (!dateOnly) return;
@@ -53,6 +59,18 @@ const RoomForDay = ({ date, sx }) => {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!offerTutors || !dateOnly) return;
+    apiService.getTutors(dateOnly)
+      .then(response => setTutors(response.data))
+      .catch(e => {
+        console.error('error loading tutors', e);
+        setTutors([]);
+      });
+  }, [offerTutors, dateOnly]);
+
+  const tutor = tutors.find(t => t.id === tutorId) || null;
 
   if (!dateOnly || !info) return null;
 
@@ -100,16 +118,39 @@ const RoomForDay = ({ date, sx }) => {
   return (
     <Box sx={{ my: 1, ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-        <Typography variant="body2" color="text.secondary">
-          {isToday ? 'Your room today:' : 'Your room:'}{' '}
-          <strong>{info.room ? roomLabel(info.room) : 'not set'}</strong>
-        </Typography>
-        {info.room && (
-          <Chip label={info.overridden ? 'Changed' : 'Default'} variant="outlined" size="small" />
+        {tutor ? (
+          <Typography variant="body2" color="text.secondary">
+            {`${tutorLabel(tutor, tutors)}'s room:`}{' '}
+            <strong>{tutor.room ? roomLabel(tutor.room) : 'not set'}</strong>
+          </Typography>
+        ) : (
+          <>
+            <Typography variant="body2" color="text.secondary">
+              {isToday ? 'Your room today:' : 'Your room:'}{' '}
+              <strong>{info.room ? roomLabel(info.room) : 'not set'}</strong>
+            </Typography>
+            {info.room && (
+              <Chip label={info.overridden ? 'Changed' : 'Default'} variant="outlined" size="small" />
+            )}
+            <Button size="small" variant="outlined" onClick={openDialog}>
+              {info.room ? 'Change' : 'Set room'}
+            </Button>
+          </>
         )}
-        <Button size="small" variant="outlined" onClick={openDialog}>
-          {info.room ? 'Change' : 'Set room'}
-        </Button>
+        {offerTutors && tutors.map(t => {
+          const selected = t.id === tutorId;
+          return (
+            <Chip
+              key={t.id}
+              label={tutorLabel(t, tutors)}
+              size="small"
+              variant={selected ? 'filled' : 'outlined'}
+              color={selected ? 'primary' : 'default'}
+              onClick={() => onTutorChange(selected ? null : t.id)}
+              aria-pressed={selected}
+            />
+          );
+        })}
       </Box>
 
       <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="xs">

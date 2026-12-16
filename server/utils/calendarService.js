@@ -51,6 +51,18 @@ async function getOAuth2Client(teacherId) {
   return oauth2Client;
 }
 
+// The attendee list for an updated event: the app's students (keeping any
+// RSVP they already gave) plus everyone else already on the event.
+function mergeAttendees(existing = [], students = []) {
+  const key = (a) => (a.email || '').toLowerCase();
+  const existingByEmail = new Map(existing.map(a => [key(a), a]));
+  const studentEmails = new Set(students.map(key));
+  return [
+    ...students.map(s => ({ ...existingByEmail.get(key(s)), ...s })),
+    ...existing.filter(a => !studentEmails.has(key(a)))
+  ];
+}
+
 // Create OR update a calendar event
 async function upsertCalendarEvent(teacherId, eventDetails, existingEventId = null) {
   const oauth2Client = await getOAuth2Client(teacherId);
@@ -82,7 +94,13 @@ async function upsertCalendarEvent(teacherId, eventDetails, existingEventId = nu
 
   try {
     if (existingEventId) {
-      // UPDATE existing event
+      // UPDATE existing event. An update replaces the whole attendee list, so
+      // keep anyone already on the event who isn't one of the app's students
+      // (e.g. a co-teacher or tutor added in Google Calendar), and keep the
+      // students' RSVPs. Students are withdrawn by removeAttendeeFromEvent,
+      // never by leaving them out here.
+      const { data: current } = await calendar.events.get({ calendarId: 'primary', eventId: existingEventId });
+      event.attendees = mergeAttendees(current.attendees, event.attendees);
       const response = await calendar.events.update({
         calendarId: 'primary',
         eventId: existingEventId,
@@ -209,6 +227,7 @@ function joinEventIds(ids) {
 }
 
 module.exports = {
+  mergeAttendees,
   upsertCalendarEvent,
   removeAttendeeFromEvent,
   updateEventLocation,

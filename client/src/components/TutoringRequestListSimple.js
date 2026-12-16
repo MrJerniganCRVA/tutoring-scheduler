@@ -10,22 +10,25 @@ import {
   Alert
 } from '@mui/material';
 import {useTutoring} from '../contexts/TutoringContext';
+import { useAuth } from '../contexts/AuthContext';
 import { todayDateOnly } from '../utils/dates';
 import AttendanceToggle from './AttendanceToggle';
 
 const TutoringRequestListSimple = () => {
 
   const {sessions, error} = useTutoring();
+  const { currentUser } = useAuth();
   const getFullName = (person) => {
     if (!person?.first_name || !person?.last_name) return '';
     return `${person.first_name} ${person.last_name}`;
   };
 
-  // sessions is already this teacher's own requests, so only the day and the
-  // cancelled check are left. (This used to match teachers by comparing
-  // lowercased display names, which broke for any two teachers sharing one.)
+  // sessions is this teacher's own requests plus students they sent to a
+  // tutor; only the ones coming to this teacher are listed here. (This used to
+  // match teachers by comparing lowercased display names, which broke for any
+  // two teachers sharing one.)
   const filteredRequests = sessions.filter(request => {
-    if(request.status==='cancelled'){
+    if(request.status==='cancelled' || request.TeacherId !== currentUser?.id){
       return false;
     }
     return request.date === todayDateOnly();

@@ -34,6 +34,7 @@ Sign-in is Google OAuth only. A person can sign in only if an admin has already 
 
 - **Raptor Rotation** (`/dashboard`) — the home page. **Leaving RR Today** lists your RR students booked elsewhere today, who they're going to and in which room ("Vandy (Room 103)"), and which lunch; **Coming For Tutoring** lists the students you've booked today. Use **Are you covering today?** to pick another teacher's RR when you're subbing for them and see which of their students should leave (names only, today only).
 - **Requests** (`/tutoring`) — book tutoring for one student or several at once. Pick a date and lunch blocks; the form checks for conflicts with other teachers' bookings before you submit.
+- **Sending a student to a tutor** — a tutor (such as a math tutor) is a teacher account an admin has marked **Tutor**. On the booking forms each tutor appears as a chip next to "Your room" ("Math Tutor"). Tap it to send the student(s) to that tutor; the room line switches to the tutor's room. The session belongs to the tutor: it's on their **Coming For Tutoring** list, they take attendance, the RR board and invite show their name and room, and it counts in their analytics and in case managers' and admins' reports under the tutor. It does not count toward the sending teacher's own analytics. Priority days still go by the sending teacher's subject. The sending teacher sees the session on their Events list with a **Tutor** chip, can cancel it, and their **Send Calendar Invites** sends it from the tutor's calendar, so a tutor gets one invite per lunch block listing every student coming, whoever sent them. The tutor must have signed in to the app once for those invites to go out.
 - **Rooms** — each teacher has a default room, set by an admin, and every booking uses it automatically. A teacher tutoring somewhere else on a given day clicks **Change** next to "Your room" (on the booking forms, or for today under **Coming For Tutoring**). The change covers all of that teacher's tutoring that day. It shows on RR teachers' boards and the admin Today view right away, and calendar invites already sent for that day get the new room in their title and location, with Google emailing the students. Change rooms in the app, not in Google Calendar: the app doesn't read edits made in Google Calendar.
 - **Priority scheduling** — each tutoring day can belong to one subject; admins set these on the Settings page. The defaults are Monday CS, Tuesday Math, Thursday Humanities, Friday Science, with no tutoring on Wednesdays or weekends. If your subject owns the day and the student is already booked by a teacher of another subject, the app warns you and names that teacher. Confirming the override cancels their booking, sends them an in-app notification, and removes the student from their calendar invite. Any other collision is first come, first served.
 - **Events** (`/calendar`) — the Tutoring Request List of your upcoming and past sessions, which you can search by student name and cancel, plus Google Calendar invites for them. One invite goes out per run of consecutive lunch blocks (an A+B+D booking becomes two events), with the student as an attendee. The invite is titled with the invite title from Settings, the teacher's last name and their room that day, e.g. "RR Tutoring - Vandy (Room 103)", and has the room as its location. You can also mark an invite as sent manually. Cancelling a booking withdraws the student from its invite.
@@ -48,7 +49,7 @@ Sign-in is Google OAuth only. A person can sign in only if an admin has already 
 
 Teachers with `is_admin` set get three extra tabs.
 
-- **Roster** (`/roster`) — add and edit students and teachers, mark teachers inactive, grant admin, and edit a student's class enrollments. Bulk tools:
+- **Roster** (`/roster`) — add and edit students and teachers, mark teachers inactive, grant admin, mark a teacher as a tutor, and edit a student's class enrollments. Bulk tools:
   - **Bulk Student Import** — `student_id,first_name,last_name,email,r1_teacher,r2_teacher,rr_teacher,r4_teacher,r5_teacher` (teacher columns take the teacher's email and may be blank).
   - **Bulk Teacher Import** — `teacher_id,first_name,last_name,email,subject,lunch,room` (`lunch` and `room`, the default tutoring room, are optional).
   - **Bulk RR Update** — `student_id,student_name,rr_teacher`, to move students between RRs.
@@ -256,13 +257,13 @@ rr-tutoring-app/
 
 ## Data model
 
-**Teacher** — `id` (assigned, not auto-generated), `first_name`, `last_name`, `email` (unique), `subject`, `lunch` (A–D), `default_room` (free text such as `103` or `Library`; stored without a leading "Room"), `is_admin`, `active`, and Google OAuth fields (`google_id`, `access_token`, `refresh_token`, `token_expiry`) filled in on first sign-in.
+**Teacher** — `id` (assigned, not auto-generated), `first_name`, `last_name`, `email` (unique), `subject`, `lunch` (A–D), `default_room` (free text such as `103` or `Library`; stored without a leading "Room"), `is_admin`, `is_tutor` (other teachers can send students to them), `active`, and Google OAuth fields (`google_id`, `access_token`, `refresh_token`, `token_expiry`) filled in on first sign-in.
 
 **Student** — `id` (the student ID number, assigned), `first_name`, `last_name`, `email`, `schoolYear`, `active`.
 
 **Enrollment** — links a student to a teacher for one `period` label, with an optional `schoolYear`. A student can have any number of enrollments but at most one per period. Period `RR` is the student's homeroom; `SPED` is their case manager.
 
-**TutoringRequest** — one student booked with one teacher on one `date`, with a flag per lunch block (`lunchA`–`lunchD`). Also `status` (`active`, `cancelled` or `conflict`), `priority`, `conflictReason` (who overrode it, when cancelled by an override), attendance (`absent`, `absentMarkedAt`), and calendar tracking (`calendar_event_id`, `invite_sent`, `invite_sent_at`).
+**TutoringRequest** — one student booked with one teacher on one `date`, with a flag per lunch block (`lunchA`–`lunchD`). Also `status` (`active`, `cancelled` or `conflict`), `priority`, `conflictReason` (who overrode it, when cancelled by an override), attendance (`absent`, `absentMarkedAt`), calendar tracking (`calendar_event_id`, `invite_sent`, `invite_sent_at`), and `SentById`: when a teacher sent the student to a tutor, the session's teacher (`TeacherId`) is the tutor and `SentById` is the teacher who sent them.
 
 **SchoolConfig** — one row per school setting that differs from its default: `key` and a JSON `value`. See [Settings](#settings).
 **RoomOverride** — a teacher's room for one `date` when it isn't their `default_room`, unique per `TeacherId` and `date`. It covers all of that teacher's bookings that day. A booking's room isn't stored on the booking: it is looked up from the override, or else the default, whenever it is read.
@@ -310,12 +311,12 @@ Every route requires a signed-in session unless noted. Admin-only routes return 
 
 | Method | Path | Description |
 | --- | --- | --- |
-| GET | `/api/tutoring` | Tutoring requests. `scope=mine` (default: the caller's own, this school year), `scope=rr` (students in the caller's RR), or `scope=student&studentId=…` (one student across all teachers; for non-admins, active requests from today on only). Optional `from`, `to`, `date`, `status`. |
-| GET | `/api/tutoring/:id` | One request, for the teacher who booked it, the student's RR teacher, or an admin; `404` for anyone else. |
-| POST | `/api/tutoring` | Book a session. Returns a conflict if another teacher has the student; send `override: true` to confirm a priority-day override. |
+| GET | `/api/tutoring` | Tutoring requests. `scope=mine` (default: the caller's own, including students they sent to a tutor, this school year), `scope=rr` (students in the caller's RR), or `scope=student&studentId=…` (one student across all teachers; for non-admins, active requests from today on only). Optional `from`, `to`, `date`, `status`. |
+| GET | `/api/tutoring/:id` | One request, for the teacher who booked it (or the tutor it was sent to), the student's RR teacher, or an admin; `404` for anyone else. |
+| POST | `/api/tutoring` | Book a session. Returns a conflict if another teacher has the student; send `override: true` to confirm a priority-day override. Send `tutorId` to send the student to a tutor instead. |
 | PATCH | `/api/tutoring/:id/attendance` | Mark the student absent (`{ "absent": true }`) or present again. Only the booking teacher, and only on or after the session date. |
-| PUT | `/api/tutoring/cancel/:id` | Cancel a request and withdraw the student from its calendar invite. |
-| GET | `/api/tutoring/priority/:date` | The priority subject for a date, and `tutoringAllowed` (whether it's a tutoring day). No session required. |
+| PUT | `/api/tutoring/cancel/:id` | Cancel a request and withdraw the student from its calendar invite. The session's teacher or the teacher who sent the student to a tutor. |
+| GET | `/api/tutoring/priority/:date` | The priority subject for a date. No session required. |
 | GET | `/api/tutoring/rr-teachers` | Teachers whose RR can be covered (names only). |
 | GET | `/api/tutoring/coverage/:teacherId` | Students leaving that RR today (names only). |
 
@@ -325,7 +326,7 @@ An override cancels the other teacher's request, creates a Notification for them
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/api/calendar/send-invites` | Send Google Calendar invites for the caller's requests that don't have one yet. |
+| POST | `/api/calendar/send-invites` | Send Google Calendar invites for the caller's requests that don't have one yet, including students they sent to a tutor (sent from the tutor's calendar). Updating an event keeps anyone already on it who isn't one of the app's students. |
 | GET | `/api/calendar/pending-count` | How many of the caller's requests are awaiting an invite. |
 | PATCH | `/api/calendar/mark-sent/:id` | Mark a request's invite as sent without sending one. |
 | PATCH | `/api/calendar/unmark-sent/:id` | Mark it as not sent. |
@@ -335,6 +336,7 @@ An override cancels the other teacher's request, creates a Notification for them
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/rooms?date=YYYY-MM-DD` | The caller's room on a date: `room`, `defaultRoom`, `overridden`. |
+| GET | `/api/rooms/tutors?date=YYYY-MM-DD` | Tutors the caller can send students to, with each one's `room` that day. |
 | PUT | `/api/rooms/:date` | Set the caller's room for that date (`{ "room": "210" }`). A blank room, or the default, removes the override. Today or later only. Moves already-sent calendar invites for that date and reports it in `calendarUpdate`. |
 
 Tutoring request responses include `room`, the tutoring teacher's room on the request's date.

@@ -4,7 +4,7 @@ const Teacher = require('../models/Teacher');
 const auth = require('../middleware/auth');
 const { normalizeRoom } = require('../utils/rooms');
 
-const SAFE_ATTRS = ['id', 'first_name', 'last_name', 'email', 'subject', 'lunch', 'default_room', 'is_admin', 'active'];
+const SAFE_ATTRS = ['id', 'first_name', 'last_name', 'email', 'subject', 'lunch', 'default_room', 'is_admin', 'is_tutor', 'active'];
 
 // Thrown for expected, client-facing failures so callers can respond 400 vs 500.
 class TeacherInputError extends Error {}
@@ -146,7 +146,7 @@ router.put('/:id', auth, async (req, res) => {
     const teacher = await Teacher.findByPk(req.params.id);
     if (!teacher) return res.status(404).json({ msg: 'Teacher not found' });
 
-    const { first_name, last_name, email, subject, lunch, is_admin, active } = req.body;
+    const { first_name, last_name, email, subject, lunch, is_admin, is_tutor, active } = req.body;
     const default_room = req.body.default_room === undefined ? undefined : normalizeRoom(req.body.default_room);
 
     if (email !== undefined && email !== teacher.email) {
@@ -164,7 +164,7 @@ router.put('/:id', auth, async (req, res) => {
     }
 
     const updates = {};
-    for (const [field, val] of Object.entries({ first_name, last_name, email, subject, lunch, default_room, is_admin, active })) {
+    for (const [field, val] of Object.entries({ first_name, last_name, email, subject, lunch, default_room, is_admin, is_tutor, active })) {
       if (val !== undefined) updates[field] = val;
     }
 

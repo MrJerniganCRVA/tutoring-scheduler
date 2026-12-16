@@ -3,7 +3,8 @@ const router = express.Router();
 const auth = require('../middleware/auth');
 const TutoringRequest = require('../models/TutoringRequest');
 const RoomOverride = require('../models/RoomOverride');
-const { normalizeRoom, roomFor, roomLabel } = require('../utils/rooms');
+const Teacher = require('../models/Teacher');
+const { normalizeRoom, roomFor, roomLabel, inviteTitle } = require('../utils/rooms');
 const { updateEventLocation, parseEventIds } = require('../utils/calendarService');
 const { parseDateOnly, schoolTodayDateOnly } = require('../utils/tutoringScope');
 
@@ -18,12 +19,15 @@ async function moveInvites(teacherId, date, room) {
   });
   // Several requests share one event (one per lunch chunk), so patch each once.
   const eventIds = [...new Set(requests.flatMap(r => parseEventIds(r.calendar_event_id)).filter(Boolean))];
+  if (eventIds.length === 0) return { events: 0, updated: 0, ok: true, error: null };
+  const teacher = await Teacher.findByPk(teacherId, { attributes: ['last_name'], raw: true });
+  const summary = inviteTitle(teacher.last_name, room);
 
   let updated = 0;
   const errors = [];
   for (const eventId of eventIds) {
     try {
-      const { action } = await updateEventLocation(teacherId, eventId, roomLabel(room));
+      const { action } = await updateEventLocation(teacherId, eventId, roomLabel(room), summary);
       if (action === 'updated') updated += 1;
     } catch (err) {
       errors.push(err.message);

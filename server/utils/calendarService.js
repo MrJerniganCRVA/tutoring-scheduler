@@ -167,11 +167,12 @@ async function removeAttendeeFromEvent(teacherId, eventId, studentEmail) {
   }
 }
 
-// Move an event the app created to a new room. `sendUpdates: 'all'` is what
-// emails the attendees the new location, so the teacher doesn't have to
+// Move an event the app created to a new room: its location and its title
+// (which names the room). `sendUpdates: 'all'` is what emails the attendees
+// the change, so the teacher doesn't have to
 // resend anything. Like removeAttendeeFromEvent, an event that is already gone
 // counts as done.
-async function updateEventLocation(teacherId, eventId, location) {
+async function updateEventLocation(teacherId, eventId, location, summary) {
   const oauth2Client = await getOAuth2Client(teacherId);
   const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
 
@@ -179,7 +180,7 @@ async function updateEventLocation(teacherId, eventId, location) {
     await calendar.events.patch({
       calendarId: 'primary',
       eventId,
-      resource: { location: location || null },
+      resource: { location: location || null, ...(summary && { summary }) },
       sendUpdates: 'all'
     });
     return { action: 'updated' };

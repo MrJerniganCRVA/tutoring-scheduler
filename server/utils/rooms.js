@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const Teacher = require('../models/Teacher');
 const RoomOverride = require('../models/RoomOverride');
+const schoolSettings = require('./schoolSettings');
 
 // A teacher's room on a date is their override for that date if they set one,
 // otherwise their default room. Worked out when read rather than copied onto
@@ -23,6 +24,12 @@ function normalizeRoom(value) {
 
 // "103" -> "Room 103"; names ("Library") are shown as they are.
 const roomLabel = (room) => (room ? (/^\d/.test(room) ? `Room ${room}` : room) : null);
+
+// Calendar invite title: "<calendarEventPrefix> - Vandy (Room 103)", or
+// "<calendarEventPrefix> - Vandy" when the teacher has no room. The prefix is a
+// school setting ("RR Tutoring" by default).
+const inviteTitle = (lastName, room) =>
+  `${schoolSettings.get('calendarEventPrefix')} - ${lastName}${room ? ` (${roomLabel(room)})` : ''}`;
 
 // { room, defaultRoom, overridden } for one teacher on one date.
 async function roomFor(teacherId, date) {
@@ -60,4 +67,4 @@ async function attachRooms(requests) {
   return requests;
 }
 
-module.exports = { normalizeRoom, roomLabel, roomFor, attachRooms, MAX_ROOM_LENGTH };
+module.exports = { normalizeRoom, roomLabel, inviteTitle, roomFor, attachRooms, MAX_ROOM_LENGTH };

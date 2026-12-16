@@ -7,7 +7,7 @@ const auth = require('../middleware/auth');
 const { upsertCalendarEvent, parseEventIds, joinEventIds } = require('../utils/calendarService');
 const TutoringRequest = require('../models/TutoringRequest');
 const Student = require('../models/Student');
-const { roomFor, roomLabel } = require('../utils/rooms');
+const { roomFor, roomLabel, inviteTitle } = require('../utils/rooms');
 const { Op } = require('sequelize');
 
 // @route   POST /api/calendar/send-invites
@@ -63,9 +63,9 @@ router.post('/send-invites', auth, async (req, res) => {
     // The teacher's room on each date, looked up once per date. A room
     // override covers the whole day, so every event that day shares it.
     const roomByDate = new Map();
-    const locationFor = async (date) => {
+    const roomOn = async (date) => {
       if (!roomByDate.has(date)) {
-        roomByDate.set(date, roomLabel((await roomFor(req.teacher.id, date)).room));
+        roomByDate.set(date, (await roomFor(req.teacher.id, date)).room);
       }
       return roomByDate.get(date);
     };
@@ -102,10 +102,10 @@ router.post('/send-invites', auth, async (req, res) => {
       if (groupAttendees.length === 0) continue;
 
       const eventDetails = {
-        summary: `${schoolSettings.get('calendarEventPrefix')} - ${req.user.subject}`,
+        summary: inviteTitle(req.user.last_name, await roomOn(group.date)),
         description: `Tutoring session today during ${schoolSettings.get('homeroomLabel')}.`
           + ` If the room changes, your teacher will update this invite.`,
-        location: await locationFor(group.date),
+        location: roomLabel(await roomOn(group.date)),
         startDateTime: group.startDateTime,
         endDateTime: group.endDateTime,
         // Include all non-manually-marked students so existing attendees are not dropped

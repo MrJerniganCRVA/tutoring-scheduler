@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import apiService from '../utils/apiService';
 import { useTutoring } from '../contexts/TutoringContext';
-import { roomLabel, tutorLabel } from '../utils/rooms';
+import { roomLabel } from '../utils/rooms';
 import { toDateOnly, todayDateOnly } from '../utils/dates';
 
 const asDateOnly = (date) => (typeof date === 'string' ? date : toDateOnly(date));
@@ -118,7 +118,7 @@ const RoomForDay = ({ date, sx, tutorId = null }) => {
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         {tutor ? (
           <Typography variant="body2" color="text.secondary">
-            {`${tutorLabel(tutor, tutors)}'s room:`}{' '}
+            {`${tutor.last_name}'s room:`}{' '}
             <strong>{tutor.room ? roomLabel(tutor.room) : 'not set'}</strong>
           </Typography>
         ) : (

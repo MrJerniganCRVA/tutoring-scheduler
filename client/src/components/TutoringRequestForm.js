@@ -21,6 +21,7 @@ import {
 import apiService from '../utils/apiService';
 import PriorityDatePicker from './PriorityDatePicker.js';
 import RoomForDay from './RoomForDay';
+import TutorPicker from './TutorPicker';
 import {useTutoring} from '../contexts/TutoringContext.js';
 import { getMyStudents } from '../utils/enrollments';
 
@@ -230,6 +231,8 @@ const TutoringRequestForm = () => {
         
         <Box component="form" onSubmit={handleSubmit}>
 
+          <TutorPicker value={tutorId} onChange={setTutorId} disabled={loading} />
+
           <FormControlLabel
             control={
               <Checkbox
@@ -317,7 +320,7 @@ const TutoringRequestForm = () => {
               label="Select Tutoring Date"
             
             />
-            {selectedDate && <RoomForDay date={selectedDate} tutorId={tutorId} onTutorChange={setTutorId} />}
+            {selectedDate && <RoomForDay date={selectedDate} tutorId={tutorId} />}
           
           <Typography variant="subtitle1" gutterBottom sx={{ mt: 2 }}>
             Select Lunch Periods:

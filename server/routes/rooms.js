@@ -59,15 +59,19 @@ router.get('/', auth, async (req, res) => {
   }
 });
 
-// @route   GET api/rooms/tutors?date=YYYY-MM-DD
-// @desc    Tutors a teacher can send students to, with each one's room that
-//          day: [{ id, first_name, last_name, subject, room }]. Excludes the
-//          caller, so a tutor booking their own sessions isn't offered themselves.
+// @route   GET api/rooms/tutors[?date=YYYY-MM-DD]
+// @desc    Tutors a teacher can send students to: [{ id, first_name,
+//          last_name, subject }], plus each one's `room` that day when a
+//          date is given. Excludes the caller, so a tutor booking their own
+//          sessions isn't offered themselves.
 // @access  Private
 router.get('/tutors', auth, async (req, res) => {
   try {
-    const date = readDate(req, res);
-    if (!date) return;
+    let date = null;
+    if (req.query.date !== undefined) {
+      date = readDate(req, res);
+      if (!date) return;
+    }
     const tutors = await Teacher.findAll({
       where: { is_tutor: true, active: true },
       attributes: ['id', 'first_name', 'last_name', 'subject'],
@@ -75,6 +79,7 @@ router.get('/tutors', auth, async (req, res) => {
       raw: true
     });
     const others = tutors.filter(t => t.id !== req.teacher.id);
+    if (!date) return res.json(others);
     res.json(await Promise.all(others.map(async (t) => ({ ...t, room: (await roomFor(t.id, date)).room }))));
   } catch (err) {
     console.error(err.message);

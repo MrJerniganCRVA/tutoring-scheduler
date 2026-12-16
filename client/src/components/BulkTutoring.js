@@ -23,6 +23,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { format } from 'date-fns';
 import RoomForDay from './RoomForDay';
+import TutorPicker from './TutorPicker';
 import apiService from '../utils/apiService';
 import {useTutoring} from '../contexts/TutoringContext.js'
 import { getMyStudents } from '../utils/enrollments';
@@ -328,6 +329,7 @@ const BulkTutoring = () => {
         )}
         
         <Box component="form" onSubmit={handleSubmit}>
+          <TutorPicker value={tutorId} onChange={setTutorId} disabled={loading} />
           <Grid container spacing={3}>
             <Grid item xs={12} md={6}>
               <Typography variant="subtitle1" gutterBottom>
@@ -347,7 +349,7 @@ const BulkTutoring = () => {
                   disabled={loading}
                 />
               </LocalizationProvider>
-              {selectedDate && <RoomForDay date={selectedDate} tutorId={tutorId} onTutorChange={setTutorId} />}
+              {selectedDate && <RoomForDay date={selectedDate} tutorId={tutorId} />}
               
               <Typography variant="subtitle2" gutterBottom sx={{ mt: 2 }}>
                 Select Lunch Periods:

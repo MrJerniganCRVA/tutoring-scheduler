@@ -211,7 +211,7 @@ const BulkTeacherImport = ({ open, onClose, onComplete, teachers }) => {
               {CSV_HEADER + '\n10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B,103'}
             </Paper>
             <Typography variant="body2" sx={{ mb: 2 }}>
-              <strong>Tip:</strong> <code>lunch</code> (one of A/B/C/D) and <code>room</code> (the teacher's default tutoring room, e.g. 103) are optional and can be left blank.
+              <strong>Tip:</strong> <code>lunch</code> (one of A/B/C/D) and <code>room</code> are optional and can be left blank.
               Rows with a teacher ID or email that already exists are skipped as errors — use the roster's edit
               instead for existing teachers.
             </Typography>

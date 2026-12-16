@@ -103,8 +103,7 @@ router.post('/send-invites', auth, async (req, res) => {
 
       const eventDetails = {
         summary: inviteTitle(req.user.last_name, await roomOn(group.date)),
-        description: `Tutoring session today during ${schoolSettings.get('homeroomLabel')}.`
-          + ` If the room changes, your teacher will update this invite.`,
+        description: `Tutoring session today during ${schoolSettings.get('homeroomLabel')}.`,
         location: roomLabel(await roomOn(group.date)),
         startDateTime: group.startDateTime,
         endDateTime: group.endDateTime,

@@ -3,18 +3,19 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  Snackbar,
   TextField,
   Typography
 } from '@mui/material';
-import { format } from 'date-fns';
 import apiService from '../utils/apiService';
 import { useTutoring } from '../contexts/TutoringContext';
 import { roomLabel } from '../utils/rooms';
-import { toDateOnly } from '../utils/dates';
+import { toDateOnly, todayDateOnly } from '../utils/dates';
 
 const asDateOnly = (date) => (typeof date === 'string' ? date : toDateOnly(date));
 const parseDateOnly = (value) => {
@@ -22,7 +23,7 @@ const parseDateOnly = (value) => {
   return new Date(y, m - 1, d);
 };
 
-// "Your room on Thu, Dec 17: Room 103 (default) · Change"
+// "Your room: Room 103 [Default] [Change]"
 //
 // Teachers who stay in their own room never touch this: the default room is
 // used automatically. A teacher tutoring somewhere else that day changes it
@@ -36,7 +37,7 @@ const RoomForDay = ({ date, sx }) => {
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [result, setResult] = useState(null);
+  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
 
   const load = useCallback(async () => {
     if (!dateOnly) return;
@@ -50,13 +51,13 @@ const RoomForDay = ({ date, sx }) => {
   }, [dateOnly]);
 
   useEffect(() => {
-    setResult(null);
     load();
   }, [load]);
 
   if (!dateOnly || !info) return null;
 
-  const dayLabel = format(parseDateOnly(dateOnly), 'EEE, MMM d');
+  const isToday = dateOnly === todayDateOnly();
+  const longDate = parseDateOnly(dateOnly).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   const openDialog = () => {
     setDraft(info.room || '');
@@ -72,7 +73,22 @@ const RoomForDay = ({ date, sx }) => {
       const { calendarUpdate, ...next } = response.data;
       setInfo(next);
       setOpen(false);
-      setResult(calendarUpdate);
+      if (calendarUpdate && !calendarUpdate.ok) {
+        setSnackbar({
+          open: true,
+          message: "Room saved, but some invites couldn't be updated. Update them in Google Calendar.",
+          severity: 'error'
+        });
+      } else {
+        const updated = calendarUpdate?.updated || 0;
+        setSnackbar({
+          open: true,
+          message: updated > 0
+            ? `Room updated. ${updated} invite${updated === 1 ? '' : 's'} updated.`
+            : 'Room updated.',
+          severity: 'success'
+        });
+      }
       refreshSessions();
     } catch (e) {
       setError(apiService.formatError(e));
@@ -84,35 +100,24 @@ const RoomForDay = ({ date, sx }) => {
   return (
     <Box sx={{ my: 1, ...sx }}>
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-        <Typography variant="body1">
-          Your room on {dayLabel}:{' '}
+        <Typography variant="body2" color="text.secondary">
+          {isToday ? 'Your room today:' : 'Your room:'}{' '}
           <strong>{info.room ? roomLabel(info.room) : 'not set'}</strong>
-          {info.room && (info.overridden ? ' (changed for this day)' : ' (default)')}
         </Typography>
-        <Button size="small" variant="text" onClick={openDialog}>
+        {info.room && (
+          <Chip label={info.overridden ? 'Changed' : 'Default'} variant="outlined" size="small" />
+        )}
+        <Button size="small" variant="outlined" onClick={openDialog}>
           {info.room ? 'Change' : 'Set room'}
         </Button>
       </Box>
 
-      {!info.room && (
-        <Alert severity="warning" sx={{ mt: 1 }}>
-          You have no room set, so RR teachers and calendar invites won't say where to send students.
-        </Alert>
-      )}
-      {result && result.events > 0 && (
-        <Alert severity={result.ok ? 'success' : 'warning'} sx={{ mt: 1 }} onClose={() => setResult(null)}>
-          {result.ok
-            ? `Moved ${result.updated} calendar invite${result.updated === 1 ? '' : 's'} to the new room. Students get an email with the change.`
-            : `The room changed in the app, but some calendar invites could not be updated (${result.error}). Update the location in Google Calendar yourself.`}
-        </Alert>
-      )}
-
       <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>Room on {dayLabel}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2 }}>
-            Applies to all your tutoring on this day. Invites you already sent are updated for you.
-          </Typography>
+        <DialogTitle>
+          Change room
+          <Typography variant="body2" color="text.secondary">{longDate}</Typography>
+        </DialogTitle>
+        <DialogContent dividers>
           <TextField
             autoFocus
             fullWidth
@@ -129,15 +134,26 @@ const RoomForDay = ({ date, sx }) => {
         <DialogActions>
           {info.overridden && info.defaultRoom && (
             <Button onClick={() => save('')} disabled={saving} sx={{ mr: 'auto' }}>
-              Use my default ({roomLabel(info.defaultRoom)})
+              Use default
             </Button>
           )}
           <Button onClick={() => setOpen(false)} disabled={saving}>Cancel</Button>
           <Button variant="contained" onClick={() => save(draft)} disabled={saving}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? 'Saving…' : 'Save'}
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={6000}
+        onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert onClose={() => setSnackbar(prev => ({ ...prev, open: false }))} severity={snackbar.severity} sx={{ width: '100%' }}>
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

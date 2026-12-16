@@ -293,9 +293,8 @@ const TeacherRoster = ({ currentUserId }) => {
             </Select>
           </FormControl>
           <TextField
-            label="Default room"
+            label="Default Room"
             placeholder="e.g. 103 or Library"
-            helperText="Where this teacher tutors. They can change it for a single day when booking."
             fullWidth
             margin="dense"
             inputProps={{ maxLength: 40 }}
@@ -389,7 +388,7 @@ const TeacherRoster = ({ currentUserId }) => {
             </Select>
           </FormControl>
           <TextField
-            label="Default room"
+            label="Default Room"
             placeholder="e.g. 103 or Library"
             fullWidth
             margin="dense"

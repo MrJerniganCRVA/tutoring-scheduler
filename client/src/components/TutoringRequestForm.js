@@ -231,8 +231,6 @@ const TutoringRequestForm = () => {
         
         <Box component="form" onSubmit={handleSubmit}>
 
-          <TutorPicker value={tutorId} onChange={setTutorId} disabled={loading} />
-
           <FormControlLabel
             control={
               <Checkbox
@@ -326,6 +324,7 @@ const TutoringRequestForm = () => {
             Select Lunch Periods:
           </Typography>
           
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 8 }}>
           <FormGroup>
             {['A','B','C','D'].map(period => (
               <FormControlLabel
@@ -346,6 +345,8 @@ const TutoringRequestForm = () => {
               />
             ))}
             </FormGroup>
+            <TutorPicker value={tutorId} onChange={setTutorId} disabled={loading} />
+          </Box>
             
           
           <Button

@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Box, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Box, Checkbox, FormControlLabel, Radio, RadioGroup } from '@mui/material';
 import apiService from '../utils/apiService';
 import { tutorLabel } from '../utils/rooms';
 
-// "Tutoring with: [Me] [Math Tutor]" - the first row of the booking forms.
-// "Me" books the students with you, as always; a tutor sends them to that
-// tutor instead. Nothing renders until a tutor exists.
-const TutorPicker = ({ value, onChange, disabled }) => {
+// "Send to a tutor" on the booking forms. Unchecked (the default) books the
+// students with you, as always. Checking it lists the tutors, with the first
+// one picked, and sends the students to the chosen tutor instead. Nothing
+// renders until a tutor exists.
+const TutorPicker = ({ value, onChange, disabled, sx }) => {
   const [tutors, setTutors] = useState([]);
 
   useEffect(() => {
@@ -20,22 +21,37 @@ const TutorPicker = ({ value, onChange, disabled }) => {
 
   if (tutors.length === 0) return null;
 
+  const checked = value != null;
+
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
-      <Typography variant="body2" color="text.secondary">Tutoring with:</Typography>
-      <ToggleButtonGroup
-        size="small"
-        exclusive
-        value={value ?? 'me'}
-        onChange={(e, next) => { if (next !== null) onChange(next === 'me' ? null : next); }}
-        aria-label="Who is tutoring"
-        disabled={disabled}
-      >
-        <ToggleButton value="me">Me</ToggleButton>
-        {tutors.map(t => (
-          <ToggleButton key={t.id} value={t.id}>{tutorLabel(t, tutors)}</ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+    <Box sx={sx}>
+      <FormControlLabel
+        control={
+          <Checkbox
+            checked={checked}
+            onChange={(e) => onChange(e.target.checked ? tutors[0].id : null)}
+            disabled={disabled}
+          />
+        }
+        label="Send to a tutor"
+      />
+      {checked && (
+        <RadioGroup
+          value={String(value)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          aria-label="Tutor"
+          sx={{ ml: 4 }}
+        >
+          {tutors.map(t => (
+            <FormControlLabel
+              key={t.id}
+              value={String(t.id)}
+              control={<Radio size="small" disabled={disabled} />}
+              label={tutorLabel(t, tutors)}
+            />
+          ))}
+        </RadioGroup>
+      )}
     </Box>
   );
 };

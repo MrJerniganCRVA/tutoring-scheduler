@@ -329,7 +329,6 @@ const BulkTutoring = () => {
         )}
         
         <Box component="form" onSubmit={handleSubmit}>
-          <TutorPicker value={tutorId} onChange={setTutorId} disabled={loading} />
           <Grid container spacing={3}>
             <Grid item xs={12} md={6}>
               <Typography variant="subtitle1" gutterBottom>
@@ -379,6 +378,7 @@ const BulkTutoring = () => {
                 })}
                 </Grid>
               </FormGroup>
+              <TutorPicker value={tutorId} onChange={setTutorId} disabled={loading} sx={{ mt: 1 }} />
             </Grid>
             
             <Grid item xs={12} md={6}>

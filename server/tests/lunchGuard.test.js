@@ -1,7 +1,5 @@
-// Run with `npm test` in server/ (Node's built-in test runner, no extra packages).
-const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getStudentLunch, ownLunchConflict } = require('./lunchGuard');
+const { getStudentLunch, ownLunchConflict } = require('../utils/lunchGuard');
 
 test('flags a request that includes the student\'s own lunch', () => {
   assert.equal(ownLunchConflict({ A: false, B: true, C: true, D: false }, 'C'), 'C');

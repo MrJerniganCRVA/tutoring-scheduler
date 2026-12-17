@@ -21,7 +21,7 @@ A web app for running a lunch-period tutoring program in a school. Teachers book
 A few terms the app uses throughout:
 
 - **RR (Raptor Rotation)** — the homeroom-style period students are in when they get pulled for tutoring. Each student has one RR teacher. The RR teacher sees a "Leaving RR Today" board of their students who are booked elsewhere.
-- **Lunch blocks** — the school day has four lunch blocks, **A, B, C, D**. A tutoring request books a student for any combination of them on one date. Each teacher also has their own lunch, recorded on their profile.
+- **Lunch blocks** — the school day has four lunch blocks, **A, B, C, D**. A tutoring request books a student for any combination of them on one date. Each teacher also has their own lunch, recorded on their profile. A student's lunch is their RR teacher's lunch, and the app won't book a student during it.
 - **Periods / enrollments** — a student's classes are stored as enrollments: a period label (`R1`, `R2`, `RR`, `R4`, `R5`, or any other label, such as an online class) pointing at a teacher. A teacher sees the students enrolled with them when scheduling.
 - **Priority days** — each weekday belongs to one subject. On its day, a teacher of that subject can override a booking another subject's teacher already made for the same student.
 - **SPED caseload** — a case manager is stored as an enrollment with period `SPED`. Case managers get a page totalling the tutoring their caseload students received, in sessions and service minutes.
@@ -189,6 +189,7 @@ A few rules are still set in code:
 | What | Where |
 | --- | --- |
 | Lunch block start and end times, used for calendar invites and service minutes | `server/utils/lunchTimes.js` |
+| The lunch block letters A–D, and the rule that a student eats with their RR teacher | `server/utils/lunchGuard.js`, `client/src/utils/lunches.js`, and the `lunchA`–`lunchD` columns |
 | Shared RRs: teachers who co-teach one RR, mapped to the teacher students are enrolled under | `RR_GROUPS` in `server/utils/tutoringScope.js`. Empty it (`{}`) if every RR has one teacher. |
 | Branding (logo, colors) | `client/public/`, `client/src/App.js` |
 
@@ -313,10 +314,10 @@ Every route requires a signed-in session unless noted. Admin-only routes return 
 | --- | --- | --- |
 | GET | `/api/tutoring` | Tutoring requests. `scope=mine` (default: the caller's own, including students they sent to a tutor, this school year), `scope=rr` (students in the caller's RR), or `scope=student&studentId=…` (one student across all teachers; for non-admins, active requests from today on only). Optional `from`, `to`, `date`, `status`. |
 | GET | `/api/tutoring/:id` | One request, for the teacher who booked it (or the tutor it was sent to), the student's RR teacher, or an admin; `404` for anyone else. |
-| POST | `/api/tutoring` | Book a session. Returns a conflict if another teacher has the student; send `override: true` to confirm a priority-day override. Send `tutorId` to send the student to a tutor instead. |
+| POST | `/api/tutoring` | Book a session. Returns a conflict if another teacher has the student; send `override: true` to confirm a priority-day override. Send `tutorId` to send the student to a tutor instead. Returns `400` if the lunches include the student's own lunch (their RR teacher's lunch). |
 | PATCH | `/api/tutoring/:id/attendance` | Mark the student absent (`{ "absent": true }`) or present again. Only the booking teacher, and only on or after the session date. |
 | PUT | `/api/tutoring/cancel/:id` | Cancel a request and withdraw the student from its calendar invite. The session's teacher or the teacher who sent the student to a tutor. |
-| GET | `/api/tutoring/priority/:date` | The priority subject for a date. No session required. |
+| GET | `/api/tutoring/priority/:date` | The priority subject for a date, and `tutoringAllowed` (whether it's a tutoring day). No session required. |
 | GET | `/api/tutoring/rr-teachers` | Teachers whose RR can be covered (names only). |
 | GET | `/api/tutoring/coverage/:teacherId` | Students leaving that RR today (names only). |
 

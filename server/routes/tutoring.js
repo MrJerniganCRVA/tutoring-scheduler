@@ -27,6 +27,7 @@ const {
 const { removeAttendeeFromEvent, parseEventIds } = require('../utils/calendarService');
 const { isTutoringDay, noPriorityMessage } = require('../utils/schoolCalendar');
 const { attachRooms } = require('../utils/rooms');
+const { getStudentLunch, ownLunchConflict } = require('../utils/lunchGuard');
 
 // Pull a student off every Google Calendar event a request was sent as (one
 // per contiguous lunch chunk, so an A,B,D booking has two). `teacherId` is the
@@ -315,7 +316,18 @@ router.post('/', auth, async (req, res) => {
     if (!student) {
       return res.status(404).json({ msg: 'Student not found' });
     }
-    
+
+    // Students can't be pulled during their own lunch. The form hides that
+    // box, but the server is what actually enforces it (direct API calls, a
+    // stale form). Checked before either create, so overrides are covered too.
+    const studentLunch = await getStudentLunch(studentId, { Enrollment, Teacher });
+    const blockedLunch = ownLunchConflict(lunches, studentLunch);
+    if (blockedLunch) {
+      return res.status(400).json({
+        msg: `${student.first_name} ${student.last_name} has Lunch ${blockedLunch} and can't be requested during it`
+      });
+    }
+
     //Check if teacher exists
     const requestingTeacher = await Teacher.findByPk(req.teacher.id);
     if(!requestingTeacher){

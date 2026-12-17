@@ -24,6 +24,7 @@ import RoomForDay from './RoomForDay';
 import TutorPicker from './TutorPicker';
 import {useTutoring} from '../contexts/TutoringContext.js';
 import { getMyStudents } from '../utils/enrollments';
+import { clearOwnLunch, hasBookableLunch } from '../utils/lunches';
 
 const TutoringRequestForm = () => {
   const { createSession, confirmOverride, dismissOverride, conflictDetails } = useTutoring();
@@ -87,24 +88,17 @@ const TutoringRequestForm = () => {
     fetchStudents();
   }, [teacherId]);
 
-  const handleStudentChange = async (event) =>{
+  const handleStudentChange = (event) =>{
     const studentId = event.target.value;
     setSelectedStudent(studentId);
 
+    // The student list already carries each student's lunch (their RR
+    // teacher's), so use it directly instead of fetching the RR teacher again.
+    // That fetch could fail or land late and leave the previous student's lunch.
     const student = allStudents.find(s => s.id === studentId) || myStudents.find(s => s.id === studentId);
-    if(student){
-      try{
-        const rrTeacherId = student.RRId;
-        const teacherResponse = await apiService.getTeacher(rrTeacherId);
-        const teacherLunch = teacherResponse.data.lunch;
-        setStudentLunchPeriod(teacherLunch);
-      } catch (error){
-        console.log("Couldn't find lunch of student");
-      }
-    }
-    else{
-      setStudentLunchPeriod(null);
-    }
+    const lunchPeriod = student ? student.lunchPeriod || null : null;
+    setStudentLunchPeriod(lunchPeriod);
+    setLunches(prev => clearOwnLunch(prev, lunchPeriod));
   }
   const handleLunchChange = (event) => {
     setLunches({
@@ -143,8 +137,7 @@ const TutoringRequestForm = () => {
       return;
     }
     
-    const anyLunchSelected = Object.values(lunches).some(val => val);
-    if (!anyLunchSelected) {
+    if (!hasBookableLunch(lunches, studentLunchPeriod)) {
       setError('Please select at least one lunch period');
       return;
     }
@@ -153,7 +146,12 @@ const TutoringRequestForm = () => {
     try {
       setLoading(true);
       let constructedDate = new Date(selectedDate.toISOString().split('T')[0]);
-      const formData = {studentId: selectedStudent, date: constructedDate, lunches, tutorId};
+      const formData = {
+        studentId: selectedStudent,
+        date: constructedDate,
+        lunches: clearOwnLunch(lunches, studentLunchPeriod),
+        tutorId
+      };
       const result = await createSession(formData);
 
       if (result.success) {

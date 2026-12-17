@@ -9,7 +9,7 @@
     "dev": "nodemon server.js",
     "db:reset-dev": "node migrate.js",
     "admin:bootstrap": "node bootstrap-admin.js",
-    "test": "jest"
+    "test": "node --test"
   },
   "keywords": [],
   "author": "Zach Jernigan <zachary.jernigan@coderva.org>",

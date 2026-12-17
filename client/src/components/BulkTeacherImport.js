@@ -26,7 +26,7 @@ const CSV_HEADER = 'teacher_id,first_name,last_name,email,subject,lunch,room';
 const LUNCHES = ['A', 'B', 'C', 'D'];
 
 function downloadTemplate() {
-  const example = '10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B,103';
+  const example = '10020,Jamie,Rivera,jamie.rivera@yourschool.org,Math,B,103';
   const csv = [CSV_HEADER, example].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
@@ -208,7 +208,7 @@ const BulkTeacherImport = ({ open, onClose, onComplete, teachers }) => {
               Upload a CSV file to create new teachers. The file must have these columns:
             </Typography>
             <Paper variant="outlined" sx={{ p: 1.5, mb: 2, fontFamily: 'monospace', fontSize: '0.8rem', bgcolor: 'grey.50', whiteSpace: 'pre', overflowX: 'auto' }}>
-              {CSV_HEADER + '\n10020,Jamie,Rivera,jamie.rivera@coderva.org,Math,B,103'}
+              {CSV_HEADER + '\n10020,Jamie,Rivera,jamie.rivera@yourschool.org,Math,B,103'}
             </Paper>
             <Typography variant="body2" sx={{ mb: 2 }}>
               <strong>Tip:</strong> <code>lunch</code> (one of A/B/C/D) and <code>room</code> are optional and can be left blank.

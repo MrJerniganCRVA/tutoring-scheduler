@@ -16,6 +16,10 @@ export const DEFAULT_SETTINGS = {
   calendarEventPrefix: 'RR Tutoring'
 };
 
+// The app's name as shown in the header, the sign-in page and the footer.
+export const appTitle = (settings) =>
+  settings.schoolName ? `${settings.schoolName} Tutoring` : 'Tutoring Scheduler';
+
 const SettingsContext = createContext({ settings: DEFAULT_SETTINGS, refreshSettings: async () => {} });
 
 export const SettingsProvider = ({ children }) => {
@@ -34,6 +38,13 @@ export const SettingsProvider = ({ children }) => {
   useEffect(() => {
     if (currentUser) refreshSettings();
   }, [currentUser, refreshSettings]);
+
+  // Before sign-in only the school name is available, for the sign-in page.
+  useEffect(() => {
+    apiService.getBranding()
+      .then(res => setSettings(prev => ({ ...prev, schoolName: res.data.schoolName ?? prev.schoolName })))
+      .catch(() => {});
+  }, []);
 
   return (
     <SettingsContext.Provider value={{ settings, refreshSettings }}>

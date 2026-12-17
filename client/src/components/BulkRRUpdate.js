@@ -21,6 +21,7 @@ import {
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
 import apiService from '../utils/apiService';
+import { useSettings } from '../contexts/SettingsContext';
 
 // The same upload flow assigns either RR homerooms or SPED case managers -
 // both are one teacher per student for a named period (see the Enrollment
@@ -87,8 +88,7 @@ function parseCSVLine(line) {
   return fields;
 }
 
-function parseCSV(text, students, teachers, period) {
-  const { teacherLabel } = PERIOD_CONFIG[period];
+function parseCSV(text, students, teachers, period, teacherLabel = PERIOD_CONFIG[period].teacherLabel) {
   const studentById = {};
   for (const s of students) studentById[String(s.id)] = s;
 
@@ -147,7 +147,16 @@ const STATUS_CONFIG = {
 };
 
 const BulkRRUpdate = ({ open, onClose, onComplete, students, teachers, period = 'RR' }) => {
-  const config = PERIOD_CONFIG[period];
+  const { settings } = useSettings();
+  // The RR names come from the school's settings (homeroomShortLabel).
+  const config = period === 'RR'
+    ? {
+        ...PERIOD_CONFIG.RR,
+        title: `Bulk ${settings.homeroomShortLabel} Update`,
+        teacherLabel: settings.homeroomShortLabel,
+        describe: `${settings.homeroomShortLabel} teacher assignments`
+      }
+    : PERIOD_CONFIG[period];
   const [step, setStep] = useState(1);
   const [parsedRows, setParsedRows] = useState([]);
   const [parseError, setParseError] = useState('');
@@ -176,7 +185,7 @@ const BulkRRUpdate = ({ open, onClose, onComplete, students, teachers, period = 
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const rows = parseCSV(evt.target.result, students, teachers, period);
+        const rows = parseCSV(evt.target.result, students, teachers, period, config.teacherLabel);
         if (rows.length === 0) {
           setParseError('No data rows found in the CSV file.');
           return;

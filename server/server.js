@@ -131,7 +131,7 @@ require('./config/passport')(passport);
 // trust-proxy setup can be diagnosed without a redeploy.
 app.get('/', (req, res) => {
   res.json({
-    msg: 'Welcome to the RR Tutoring Scheduler API',
+    msg: 'Welcome to the Tutoring Scheduler API',
     ip: req.ip,
     ips: req.ips,
     xForwardedFor: req.get('x-forwarded-for') || null,

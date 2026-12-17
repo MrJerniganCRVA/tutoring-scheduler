@@ -21,6 +21,7 @@ import {
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
 import apiService from '../utils/apiService';
+import { useSettings } from '../contexts/SettingsContext';
 
 const ROTATIONS = ['R1', 'R2', 'RR', 'R4', 'R5'];
 const CSV_HEADER = 'student_id,first_name,last_name,email,r1_teacher,r2_teacher,rr_teacher,r4_teacher,r5_teacher';
@@ -125,6 +126,7 @@ const STATUS_CONFIG = {
 };
 
 const BulkStudentImport = ({ open, onClose, onComplete, students, teachers }) => {
+  const { settings } = useSettings();
   const [step, setStep] = useState(1);
   const [parsedRows, setParsedRows] = useState([]);
   const [parseError, setParseError] = useState('');
@@ -214,7 +216,7 @@ const BulkStudentImport = ({ open, onClose, onComplete, students, teachers }) =>
             <Typography variant="body2" sx={{ mb: 2 }}>
               <strong>Tip:</strong> The five rotation columns (r1_teacher through r5_teacher) take a teacher's email
               and can be left blank to leave that slot unassigned. Rows with a student ID that already exists are
-              skipped as errors — use the roster's edit or Bulk RR Update instead for existing students.
+              skipped as errors — use the roster's edit or Bulk {settings.homeroomShortLabel} Update instead for existing students.
             </Typography>
             <Box sx={{ display: 'flex', gap: 2, mb: 2, flexWrap: 'wrap' }}>
               <Button

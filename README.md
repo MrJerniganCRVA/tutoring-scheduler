@@ -372,17 +372,18 @@ Teachers can read only their own analytics (`:teacherId` must be the caller); ad
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/settings` | The school settings any signed-in teacher can read. |
+| GET | `/api/settings/branding` | `schoolName` only, for the sign-in page. No session required. |
 | GET | `/api/admin/settings` | Every setting. Admin. |
 | PUT | `/api/admin/settings` | Change settings: `{ "homeroomLabel": "Advisory" }`. Every value is validated before any is saved, and one bad value rejects the whole request with `400`. `null` resets a setting to its default. Admin. |
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `schoolName` | `""` | Shown in the app. |
+| `schoolName` | `""` | The app is called "<school name> Tutoring" in the header, sign-in page and footer, or "Tutoring Scheduler" when blank. |
 | `homeroomLabel` / `homeroomShortLabel` | `Raptor Rotation` / `RR` | What the school calls the homeroom period. |
 | `priorityByWeekday` | `{"1":"CS","2":"Math","4":"Humanities","5":"Science"}` | Weekday number (0 = Sunday) to the subject with priority. |
 | `noTutoringWeekdays` | `[0,3,6]` | Weekdays with no tutoring. |
 | `schoolYearStart` | `{"month":8,"day":1}` | First day of the school year, the default start of date ranges. |
-| `calendarEventPrefix` | `RR Tutoring` | Start of calendar invite titles. |
+| `calendarEventPrefix` | `RR Tutoring` | Start of calendar invite titles: "<this> - <teacher's last name> (<room>)". |
 | `gradeLevels` | `{"enabled":true,"labels":["9th","10th","11th","12th"]}` | Grade inferred from the first two digits of the student ID; `labels[0]` is the entry year. Admin only. |
 
 Settings are cached in memory by the server process and reloaded at startup.

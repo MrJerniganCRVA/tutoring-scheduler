@@ -131,11 +131,11 @@ const SchoolSettingsPage = () => {
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <TextField fullWidth label="School name" value={form.schoolName} onChange={set('schoolName')}
-              helperText="Shown in the header. Leave blank for “Tutoring Scheduler”." />
+              helperText="Shown as “<this> Tutoring” in the header, on the sign-in page and in the footer. Leave blank for “Tutoring Scheduler”." />
           </Grid>
           <Grid item xs={12} md={6}>
             <TextField fullWidth label="Calendar invite title" value={form.calendarEventPrefix} onChange={set('calendarEventPrefix')}
-              helperText="Invites are titled “<this> - <teacher's subject>”." />
+              helperText="Invites are titled “<this> - <teacher's last name> (<room>)”." />
           </Grid>
           <Grid item xs={12} md={6}>
             <TextField fullWidth label="Homeroom period name" value={form.homeroomLabel} onChange={set('homeroomLabel')}
@@ -143,7 +143,7 @@ const SchoolSettingsPage = () => {
           </Grid>
           <Grid item xs={12} md={6}>
             <TextField fullWidth label="Short name" value={form.homeroomShortLabel} onChange={set('homeroomShortLabel')}
-              helperText="Used in labels like “Leaving RR Today”." />
+              helperText="Used in labels like “Leaving RR Today” and “Bulk RR Update”." />
           </Grid>
         </Grid>
       </Section>

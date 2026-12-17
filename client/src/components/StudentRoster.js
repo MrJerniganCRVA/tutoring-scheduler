@@ -32,6 +32,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import apiService from '../utils/apiService';
 import BulkRRUpdate from './BulkRRUpdate';
+import { useSettings } from '../contexts/SettingsContext';
 import BulkStudentImport from './BulkStudentImport';
 
 const ROTATIONS = ['R1', 'R2', 'RR', 'R4', 'R5'];
@@ -43,6 +44,7 @@ const emptyEditState = { R1Id: null, R2Id: null, RRId: null, R4Id: null, R5Id: n
 const emptyAddState = { id: '', first_name: '', last_name: '', email: '', R1: null, R2: null, RR: null, R4: null, R5: null };
 
 const StudentRoster = () => {
+  const { settings } = useSettings();
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [search, setSearch] = useState('');
@@ -227,7 +229,7 @@ const StudentRoster = () => {
             startIcon={<UpdateIcon />}
             onClick={() => setBulkOpen(true)}
           >
-            Bulk RR Update
+            Bulk {settings.homeroomShortLabel} Update
           </Button>
           <Button
             variant="outlined"

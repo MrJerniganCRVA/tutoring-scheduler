@@ -254,6 +254,10 @@ const apiService = {
   getSettings: async () => {
     return apiClient.get('/api/settings');
   },
+  // No sign-in needed: just what the sign-in page shows.
+  getBranding: async () => {
+    return apiClient.get('/api/settings/branding');
+  },
   getAdminSettings: async () => {
     return apiClient.get('/api/admin/settings');
   },

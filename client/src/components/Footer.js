@@ -8,12 +8,14 @@ import {
     Divider
 } from '@mui/material';
 import packageJson from '../../package.json';
+import { useSettings, appTitle } from '../contexts/SettingsContext';
 import {
     BugReport as BugReportIcon,
     Code as CodeIcon
 } from '@mui/icons-material';
 
 const Footer = () => {
+    const { settings } = useSettings();
     const GOOGLE_FORM_URL = "https://forms.gle/buBuDvvj4vpe3Fm96";
     const handleReportIssue = () => {
        window.open(GOOGLE_FORM_URL, '_blank');
@@ -46,7 +48,7 @@ const Footer = () => {
                     </Box>
                     <Box sx={{textAlign:'center'}}>
                         <Typography variant="body2" sx={{opacity:0.8}}>
-                            &copy; 2026 RR Tutoring App v.{packageJson.version}
+                            &copy; {new Date().getFullYear()} {appTitle(settings)} v.{packageJson.version}
                         </Typography>
 
                     </Box>

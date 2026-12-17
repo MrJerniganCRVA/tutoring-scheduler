@@ -148,6 +148,21 @@ const apiService = {
   },
 
   // Mark a session's student absent (true) or back to present (false).
+  // The signed-in teacher's room on a date ('YYYY-MM-DD'), and changing it for
+  // that whole day. The change also moves any calendar invites already sent.
+  getRoom: async (date) => {
+    return apiClient.get('/api/rooms', { params: { date } });
+  },
+
+  // Tutors a teacher can send students to; with a date, each tutor's room that day.
+  getTutors: async (date) => {
+    return apiClient.get('/api/rooms/tutors', { params: date ? { date } : {} });
+  },
+
+  setRoom: async (date, room) => {
+    return apiClient.put(`/api/rooms/${date}`, { room });
+  },
+
   setAttendance: async (requestId, absent) => {
     return apiClient.patch(`/api/tutoring/${requestId}/attendance`, { absent });
   },
@@ -238,6 +253,10 @@ const apiService = {
   // School settings: the public ones for every teacher, all of them for admins.
   getSettings: async () => {
     return apiClient.get('/api/settings');
+  },
+  // No sign-in needed: just what the sign-in page shows.
+  getBranding: async () => {
+    return apiClient.get('/api/settings/branding');
   },
   getAdminSettings: async () => {
     return apiClient.get('/api/admin/settings');

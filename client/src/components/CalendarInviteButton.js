@@ -16,7 +16,7 @@ function CalendarInviteButton() {
   const pendingCount = sessions.filter(s =>
     s.date >= today &&
     !s.invite_sent &&
-    s.TeacherId === currentUser?.id
+    (s.TeacherId === currentUser?.id || s.SentById === currentUser?.id)
   ).length;
 
   const handleSendInvites = async () => {

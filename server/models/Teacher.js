@@ -30,6 +30,12 @@ const Teacher = sequelize.define('Teacher', {
       isIn: [['A','B','C','D']]
     }
   },
+  // Where this teacher tutors unless they set a different room for a date
+  // (models/RoomOverride.js). Free text: "103", "Library", "Gym B".
+  default_room:{
+    type:DataTypes.STRING,
+    allowNull:true
+  },
   google_id:{
     type: DataTypes.STRING,
     allowNull: true,
@@ -56,6 +62,14 @@ const Teacher = sequelize.define('Teacher', {
     type: DataTypes.BOOLEAN,
     allowNull: false,
     defaultValue: true
+  },
+  // A tutor (e.g. the school's math tutor) has no classes of their own:
+  // other teachers send students to them. Any teacher booking tutoring can
+  // pick a tutor instead of themselves (see POST /api/tutoring, tutorId).
+  is_tutor: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false
   }
 });
 

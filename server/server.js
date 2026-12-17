@@ -16,6 +16,7 @@ require('./models/SchoolConfig');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const { applySchemaUpgrades } = require('./utils/schemaUpgrades');
 const runMigration = process.env.RUN_MIGRATION === 'true';
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -130,7 +131,7 @@ require('./config/passport')(passport);
 // trust-proxy setup can be diagnosed without a redeploy.
 app.get('/', (req, res) => {
   res.json({
-    msg: 'Welcome to the RR Tutoring Scheduler API',
+    msg: 'Welcome to the Tutoring Scheduler API',
     ip: req.ip,
     ips: req.ips,
     xForwardedFor: req.get('x-forwarded-for') || null,
@@ -155,6 +156,7 @@ app.use('/api/calendar', apiLimiter, require('./routes/calendar'));
 app.use('/api/notifications', apiLimiter, require('./routes/notifications'));
 app.use('/api/caseload', apiLimiter, require('./routes/caseload'));
 app.use('/api/settings', apiLimiter, require('./routes/settings'));
+app.use('/api/rooms', apiLimiter, require('./routes/rooms'));
 app.use('/api/admin', apiLimiter, require('./middleware/auth'), require('./middleware/requireAdmin'), require('./routes/admin'));
 
 
@@ -177,7 +179,9 @@ if(runMigration){
 sequelize.authenticate()
   .then(() => {
     console.log('Database connected successfully');
-    sequelize.sync().then(async ()=>{
+    // sync() only creates missing tables; applySchemaUpgrades() then adds
+    // any missing columns to existing ones. Neither changes existing data.
+    sequelize.sync().then(()=> applySchemaUpgrades()).then(async ()=>{
       await schoolSettings.reload();
       app.listen(PORT, () => console.log(`Server running on port:${PORT}`));
       console.log("Listening");

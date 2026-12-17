@@ -1,4 +1,5 @@
 const express = require('express');
+const { attachRooms, roomLabel } = require('../utils/rooms');
 const router = express.Router();
 const { Readable } = require('stream');
 const { Op } = require('sequelize');
@@ -70,7 +71,7 @@ router.get('/today', async (req, res) => {
       include: buildRequestInclude('mine', null),
       order: [['id', 'ASC']]
     });
-    const lean = requests.map(toLeanRequest);
+    const lean = await attachRooms(requests.map(toLeanRequest));
 
     // One row per student, answering "should this student be out of RR, and
     // where are they headed?" - what an admin needs when they meet a student
@@ -99,7 +100,8 @@ router.get('/today', async (req, res) => {
           stops: new Map() // tutoring teacher -> lunches
         });
       }
-      const teacher = fullName(r.Teacher);
+      // "Vandy (Room 103)" - where the student should actually be.
+      const teacher = r.room ? `${fullName(r.Teacher)} (${roomLabel(r.room)})` : fullName(r.Teacher);
       const stops = byStudent.get(r.StudentId).stops;
       stops.set(teacher, [...(stops.get(teacher) || []), ...LUNCHES.filter(l => r[`lunch${l}`])]);
     }

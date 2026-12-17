@@ -10,6 +10,7 @@ import{
 import { useNavigate } from 'react-router-dom';
 import GoogleIcon from '@mui/icons-material/Google';
 import { useAuth } from '../contexts/AuthContext';
+import { useSettings, appTitle } from '../contexts/SettingsContext';
 
 const API_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000';
 
@@ -17,6 +18,7 @@ const Login = () =>{
     const [error, setError] = useState('');
     const navigate = useNavigate();
     const { currentUser, authLoading } = useAuth();
+    const { settings } = useSettings();
 
     //check for errors in url params
     useEffect(()=>{
@@ -58,10 +60,10 @@ const Login = () =>{
         }}>
             <Paper elevation={3} sx={{ p:3, width:'85%', maxWidth:380, textAlign:'center'}}>
                 <Typography variant="h4" component="h1" gutterBottom>
-                    RR Tutoring Scheduler
+                    {appTitle(settings)}
                 </Typography>
                 <Typography variant="body1" color="text.secondary" sx={{mb:3}}>
-                    Sign in with your CodeRVA Google Account to access the Tutoring Page.
+                    Sign in with your {settings.schoolName ? `${settings.schoolName} ` : 'school '}Google account to use the tutoring app.
                 </Typography>
                 {error && <Alert severity="error" sx={{mb:2}}>{error}</Alert>}
                 <Button 
@@ -84,7 +86,7 @@ const Login = () =>{
                     Sign In With Google
                 </Button>
                 <Typography variant="caption" color="text.secondary" sx={{mt:3, display:'block'}}>
-                    Only CodeRVA Teachers can login
+                    Only {settings.schoolName ? `${settings.schoolName} ` : ''}teachers can sign in.
                 </Typography>
             </Paper>
         </Box>

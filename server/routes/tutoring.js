@@ -26,6 +26,8 @@ const {
 } = require('../utils/tutoringScope');
 const { removeAttendeeFromEvent, parseEventIds } = require('../utils/calendarService');
 const { isTutoringDay, noPriorityMessage } = require('../utils/schoolCalendar');
+const { attachRooms } = require('../utils/rooms');
+const { getStudentLunch, ownLunchConflict } = require('../utils/lunchGuard');
 
 // Pull a student off every Google Calendar event a request was sent as (one
 // per contiguous lunch chunk, so an A,B,D booking has two). `teacherId` is the
@@ -177,7 +179,8 @@ router.get('/coverage/:teacherId', auth, async (req, res) => {
 
 // @route   GET api/tutoring/:id
 // @desc    Get tutoring request by ID
-// @access  Private - the teacher who booked it, the student's RR teacher, or an admin
+// @access  Private - the teacher who booked it (or the tutor it was sent to),
+//          the student's RR teacher, or an admin
 router.get('/:id', auth, async (req, res) => {
   try {
     const request = await TutoringRequest.findByPk(req.params.id, {
@@ -189,6 +192,7 @@ router.get('/:id', auth, async (req, res) => {
     const rrTeacherId = lean?.Student?.RR?.id;
     const allowed = lean && (
       lean.TeacherId === callerId
+      || lean.SentById === callerId
       || (rrTeacherId != null && rrTeacherId === resolveRRMainTeacherId(callerId))
       || await isAdmin(callerId)
     );
@@ -198,7 +202,7 @@ router.get('/:id', auth, async (req, res) => {
       return res.status(404).json({ msg: 'Tutoring Event not found' });
     }
 
-    res.json(lean);
+    res.json(await attachRooms(lean));
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
@@ -209,7 +213,8 @@ router.get('/:id', auth, async (req, res) => {
 // @access  Private
 //
 // Query params:
-//   scope=mine    (default) the caller's own requests. Defaults to this school
+//   scope=mine    (default) the caller's own requests, including students
+//                 they sent to a tutor (SentById). Defaults to this school
 //                 year so searching past requests by student name still works.
 //   scope=rr      requests for students in the caller's Raptor Rotation,
 //                 whoever booked them - the "Leaving RR Today" board.
@@ -230,7 +235,7 @@ router.get('/', auth, async (req, res) => {
 
     const where = {};
     if (scope === 'mine') {
-      where.TeacherId = req.teacher.id;
+      where[Op.or] = [{ TeacherId: req.teacher.id }, { SentById: req.teacher.id }];
     } else if (scope === 'student') {
       const id = parseInt(studentId, 10);
       if (Number.isNaN(id)) {
@@ -277,7 +282,7 @@ router.get('/', auth, async (req, res) => {
       include: buildRequestInclude(scope, rrMainTeacherId),
       order: [['date', 'ASC']]
     });
-    res.json(requests.map(toLeanRequest));
+    res.json(await attachRooms(requests.map(toLeanRequest)));
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
@@ -288,7 +293,11 @@ router.get('/', auth, async (req, res) => {
 // @desc    Create a new tutoring request
 // @access  Private
 router.post('/', auth, async (req, res) => {
-  const { studentId, date, lunches, override = false } = req.body;
+  // tutorId: send the student to a tutor instead of tutoring them yourself.
+  // The session is booked under the tutor (their room, their attendance, their
+  // stats) and remembers the requesting teacher in SentById. Priority still
+  // comes from the requesting teacher's subject.
+  const { studentId, date, lunches, override = false, tutorId = null } = req.body;
 
   try {
     // dateObj is what the queries and the new row below use, as before.
@@ -307,11 +316,33 @@ router.post('/', auth, async (req, res) => {
     if (!student) {
       return res.status(404).json({ msg: 'Student not found' });
     }
-    
+
+    // Students can't be pulled during their own lunch. The form hides that
+    // box, but the server is what actually enforces it (direct API calls, a
+    // stale form). Checked before either create, so overrides are covered too.
+    const studentLunch = await getStudentLunch(studentId, { Enrollment, Teacher });
+    const blockedLunch = ownLunchConflict(lunches, studentLunch);
+    if (blockedLunch) {
+      return res.status(400).json({
+        msg: `${student.first_name} ${student.last_name} has Lunch ${blockedLunch} and can't be requested during it`
+      });
+    }
+
     //Check if teacher exists
     const requestingTeacher = await Teacher.findByPk(req.teacher.id);
     if(!requestingTeacher){
       return res.status(404).json({msg:'Teacher not found'});
+    }
+
+    let sessionTeacherId = req.teacher.id;
+    let sentById = null;
+    if (tutorId != null && Number(tutorId) !== req.teacher.id) {
+      const tutor = await Teacher.findOne({ where: { id: tutorId, is_tutor: true, active: true } });
+      if (!tutor) {
+        return res.status(404).json({ msg: 'Tutor not found' });
+      }
+      sessionTeacherId = tutor.id;
+      sentById = req.teacher.id;
     }
 
     // Check if there are existing requests for this student on the same day
@@ -321,14 +352,15 @@ router.post('/', auth, async (req, res) => {
         date: dateObj,
         status: 'active'
       },
-      include: [{ model: Teacher }],
+      include: [{ model: Teacher }, { model: Teacher, as: 'SentBy' }],
       raw:false
     });
     
     //if no requests on that date make request normally
     if(existingRequests.length === 0){
       const newRequest = await TutoringRequest.create({
-        TeacherId: req.teacher.id,
+        TeacherId: sessionTeacherId,
+        SentById: sentById,
         StudentId: studentId,
         date: dateObj,
         lunchA: lunches.A || false,
@@ -339,12 +371,14 @@ router.post('/', auth, async (req, res) => {
       });
       //Fetch the created request
       const request = await TutoringRequest.findByPk(newRequest.id, { include: OWN_REQUEST_INCLUDE });
-      return res.json(toLeanRequest(request));
+      return res.json(await attachRooms(toLeanRequest(request)));
     }
     //a conflict exists need to figure out who has priority
     
     const existingRequest = existingRequests[0];
-    const existingTeacher = existingRequest.dataValues.Teacher;
+    // A session sent to a tutor is held by the teacher who sent it: their
+    // subject decides priority, and they're the one named and notified.
+    const existingTeacher = existingRequest.SentBy || existingRequest.Teacher;
     const requestHasPriority = hasSubjectPriority(requestingTeacher.dataValues.subject, date);
     const existHasPriority = hasSubjectPriority(existingTeacher.dataValues.subject, date);
 
@@ -369,7 +403,10 @@ router.post('/', auth, async (req, res) => {
       // creating the replacement would leave the student with no session at all.
       // The calendar event id is remembered before it is cleared below.
       const overriddenEventId = existingRequest.calendar_event_id;
-      const overriddenTeacherId = existingRequest.TeacherId;
+      // The invite lives on the session teacher's calendar (the tutor's, for a
+      // sent session); the notification goes to whoever booked it.
+      const overriddenOrganizerId = existingRequest.TeacherId;
+      const overriddenTeacherId = existingRequest.SentById || existingRequest.TeacherId;
 
       const newRequest = await sequelize.transaction(async (t) => {
         existingRequest.status = 'cancelled';
@@ -382,7 +419,8 @@ router.post('/', auth, async (req, res) => {
         await existingRequest.save({ transaction: t });
 
         return TutoringRequest.create({
-          TeacherId: req.teacher.id,
+          TeacherId: sessionTeacherId,
+          SentById: sentById,
           StudentId: studentId,
           date: dateObj,
           lunchA: lunches.A || false,
@@ -397,7 +435,7 @@ router.post('/', auth, async (req, res) => {
       // is allowed to fail the override - the student is already reassigned, so
       // throwing here would report failure for work that actually happened.
       const calendarCleanup = await withdrawStudentFromEvents(
-        overriddenTeacherId,
+        overriddenOrganizerId,
         overriddenEventId,
         student
       );
@@ -413,7 +451,7 @@ router.post('/', auth, async (req, res) => {
       const request = await TutoringRequest.findByPk(newRequest.id, { include: OWN_REQUEST_INCLUDE });
 
       return res.json({
-        request: toLeanRequest(request),
+        request: await attachRooms(toLeanRequest(request)),
         overrideInfo: {
           overriddenTeacher: `${existingTeacher.first_name} ${existingTeacher.last_name}`,
           overriddenSubject: existingTeacher.subject,
@@ -532,7 +570,7 @@ router.patch('/:id/attendance', auth, async (req, res) => {
     await request.update({ absent, absentMarkedAt: absent ? new Date() : null });
 
     const updated = await TutoringRequest.findByPk(request.id, { include: OWN_REQUEST_INCLUDE });
-    res.json(toLeanRequest(updated));
+    res.json(await attachRooms(toLeanRequest(updated)));
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
@@ -552,8 +590,9 @@ router.put('/cancel/:id', auth, async (req, res) => {
       return res.status(404).json({ msg: 'Request not found' });
     }
     
-    // Make sure the teacher who created the request is the one cancelling it
-    if (request.TeacherId !== req.teacher.id) {
+    // Only the session's teacher, or the teacher who sent the student to a
+    // tutor, can cancel it.
+    if (request.TeacherId !== req.teacher.id && request.SentById !== req.teacher.id) {
       return res.status(401).json({ msg: 'Not authorized to cancel this request' });
     }
     

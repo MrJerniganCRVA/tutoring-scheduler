@@ -21,6 +21,7 @@ function buildRequestInclude(scope, rrMainTeacherId) {
   const isRR = scope === 'rr';
   return [
     { model: Teacher, attributes: TEACHER_LEAN_ATTRS },
+    { model: Teacher, as: 'SentBy', attributes: TEACHER_LEAN_ATTRS },
     {
       model: Student,
       attributes: STUDENT_LEAN_ATTRS,
@@ -61,7 +62,9 @@ function toLeanRequest(requestInstance) {
     calendar_event_id: data.calendar_event_id,
     TeacherId: data.TeacherId,
     StudentId: data.StudentId,
+    SentById: data.SentById ?? null,
     Teacher: name(data.Teacher),
+    SentBy: name(data.SentBy),
     Student: student ? { ...name(student), RR: name(rrTeacher) } : null
   };
 }

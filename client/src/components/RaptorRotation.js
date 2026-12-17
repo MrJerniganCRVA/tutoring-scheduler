@@ -6,6 +6,8 @@ import TutoringRequestListSimple from './TutoringRequestListSimple';
 import RaptorRotationEvents from './RaptorRotationEvents';
 import { useSettings } from '../contexts/SettingsContext';
 import CoverageDialog from './CoverageDialog';
+import RoomForDay from './RoomForDay';
+import { todayDateOnly } from '../utils/dates';
 import { useTutoring } from '../contexts/TutoringContext';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -54,6 +56,7 @@ const RaptorRotation = () => {
       <Typography variant="h4" component="h1" gutterBottom>
         Coming For Tutoring
       </Typography>
+      <RoomForDay date={todayDateOnly()} sx={{ mb: 2 }} />
       <TutoringRequestListSimple />
     </Box>
   );

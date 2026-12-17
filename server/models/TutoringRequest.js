@@ -64,11 +64,20 @@ const TutoringRequest = sequelize.define('TutoringRequest', {
   absentMarkedAt:{
     type: DataTypes.DATE,
     allowNull: true
+  },
+  // Set when a teacher sent the student to a tutor. The session then belongs
+  // to the tutor (TeacherId) - they deliver it, take attendance, and it uses
+  // their room and counts in their stats - while SentById records who asked
+  // for it. Null for a teacher's own sessions.
+  SentById:{
+    type: DataTypes.INTEGER,
+    allowNull: true
   }
 });
 
 // Define associations
 TutoringRequest.belongsTo(Teacher);
 TutoringRequest.belongsTo(Student);
+TutoringRequest.belongsTo(Teacher, { as: 'SentBy', foreignKey: 'SentById', constraints: false });
 
 module.exports = TutoringRequest;

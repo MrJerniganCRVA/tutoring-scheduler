@@ -51,6 +51,18 @@ async function getOAuth2Client(teacherId) {
   return oauth2Client;
 }
 
+// The attendee list for an updated event: the app's students (keeping any
+// RSVP they already gave) plus everyone else already on the event.
+function mergeAttendees(existing = [], students = []) {
+  const key = (a) => (a.email || '').toLowerCase();
+  const existingByEmail = new Map(existing.map(a => [key(a), a]));
+  const studentEmails = new Set(students.map(key));
+  return [
+    ...students.map(s => ({ ...existingByEmail.get(key(s)), ...s })),
+    ...existing.filter(a => !studentEmails.has(key(a)))
+  ];
+}
+
 // Create OR update a calendar event
 async function upsertCalendarEvent(teacherId, eventDetails, existingEventId = null) {
   const oauth2Client = await getOAuth2Client(teacherId);
@@ -59,6 +71,9 @@ async function upsertCalendarEvent(teacherId, eventDetails, existingEventId = nu
   const event = {
     summary: eventDetails.summary,
     description: eventDetails.description,
+    // Google's own "where" field: it shows in the student's calendar and in
+    // the invite email. Null clears it on an update.
+    location: eventDetails.location || null,
     start: {
       dateTime: eventDetails.startDateTime,
       timeZone: schoolTimeZone,
@@ -79,7 +94,13 @@ async function upsertCalendarEvent(teacherId, eventDetails, existingEventId = nu
 
   try {
     if (existingEventId) {
-      // UPDATE existing event
+      // UPDATE existing event. An update replaces the whole attendee list, so
+      // keep anyone already on the event who isn't one of the app's students
+      // (e.g. a co-teacher or tutor added in Google Calendar), and keep the
+      // students' RSVPs. Students are withdrawn by removeAttendeeFromEvent,
+      // never by leaving them out here.
+      const { data: current } = await calendar.events.get({ calendarId: 'primary', eventId: existingEventId });
+      event.attendees = mergeAttendees(current.attendees, event.attendees);
       const response = await calendar.events.update({
         calendarId: 'primary',
         eventId: existingEventId,
@@ -164,6 +185,32 @@ async function removeAttendeeFromEvent(teacherId, eventId, studentEmail) {
   }
 }
 
+// Move an event the app created to a new room: its location and its title
+// (which names the room). `sendUpdates: 'all'` is what emails the attendees
+// the change, so the teacher doesn't have to
+// resend anything. Like removeAttendeeFromEvent, an event that is already gone
+// counts as done.
+async function updateEventLocation(teacherId, eventId, location, summary) {
+  const oauth2Client = await getOAuth2Client(teacherId);
+  const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+
+  try {
+    await calendar.events.patch({
+      calendarId: 'primary',
+      eventId,
+      resource: { location: location || null, ...(summary && { summary }) },
+      sendUpdates: 'all'
+    });
+    return { action: 'updated' };
+  } catch (error) {
+    if (error.code === 404 || error.code === 410) {
+      return { action: 'gone' };
+    }
+    console.error('Calendar API error updating location:', error.message);
+    throw error;
+  }
+}
+
 // A request with non-contiguous lunches (e.g. A, B, D) needs one event per
 // contiguous chunk, so `calendar_event_id` holds a comma-separated list ordered
 // by chunk index ("idAB,idD"). A legacy single id is simply chunk 0. Positions
@@ -180,8 +227,10 @@ function joinEventIds(ids) {
 }
 
 module.exports = {
+  mergeAttendees,
   upsertCalendarEvent,
   removeAttendeeFromEvent,
+  updateEventLocation,
   parseEventIds,
   joinEventIds
 };

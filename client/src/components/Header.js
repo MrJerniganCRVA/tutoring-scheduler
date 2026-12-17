@@ -19,7 +19,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import SchoolIcon from '@mui/icons-material/School';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import { useAuth } from '../contexts/AuthContext';
-import { useSettings } from '../contexts/SettingsContext';
+import { useSettings, appTitle } from '../contexts/SettingsContext';
 import apiService from '../utils/apiService';
 
 const API_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:5000';
@@ -120,7 +120,7 @@ const Header = () => {
         <Toolbar>
           <SchoolIcon sx={{ mr: 2 }} />
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            Tutoring Scheduler
+            {appTitle(settings)}
           </Typography>
         </Toolbar>
       </AppBar>
@@ -132,7 +132,7 @@ const Header = () => {
       <Toolbar>
         <SchoolIcon sx={{ mr: 2 }} />
         <Typography variant="h6" component="div" sx={{ mr: 2 }}>
-          {settings.schoolName ? `${settings.schoolName} Tutoring` : 'Tutoring Scheduler'}
+          {appTitle(settings)}
         </Typography>
         
         <Tabs 

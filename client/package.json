@@ -2,6 +2,7 @@
   "name": "tutoring-scheduler-client",
   "version": "0.5",
   "private": true,
+  "license": "UNLICENSED",
   "dependencies": {
     "@emotion/react": "^11.11.0",
     "@emotion/styled": "^11.11.0",

@@ -403,3 +403,7 @@ All admin-only.
 ## Acknowledgments
 
 Built for a school's tutoring program, with thanks to the teachers whose feedback shaped it and to the open-source projects it's built on.
+
+## License
+
+Copyright (c) 2025-2026 Zachary Jernigan. All rights reserved. This code may not be used, copied, changed or distributed without written permission. See [LICENSE](LICENSE).
